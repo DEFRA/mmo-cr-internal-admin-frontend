@@ -1,6 +1,8 @@
 import Joi from 'joi'
 
 import { getStore } from '#/server/common/helpers/admin-store/admin-store.js'
+import { getAdminUser } from '#/server/common/helpers/admin-auth/admin-user.js'
+import { permissionsFor } from '#/server/common/helpers/admin-auth/permissions.js'
 import { searchUsers } from '#/server/common/helpers/users/users-service.js'
 import {
   ADMINISTRATION_FILTER_ORDER,
@@ -73,12 +75,14 @@ export const listController = {
   handler(request, h) {
     const { query } = request
     const store = getStore(request)
+    const { viewContactDetails } = permissionsFor(getAdminUser(request))
 
     const matches = searchUsers(store.users, {
       s: query.s,
       status: query.status,
       assistedDigital: query['assisted-digital'],
-      administration: query.administration
+      administration: query.administration,
+      nameOnly: !viewContactDetails
     })
     const { items, page, totalPages } = paginate(
       matches,

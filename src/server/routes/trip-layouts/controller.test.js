@@ -62,10 +62,12 @@ describe('#tripLayoutsArchive', () => {
     expect($('[data-testid="catch-table"]')).toHaveLength(2)
   })
 
-  test('Should open Option 2 with trip details and status in two columns', async () => {
+  test('Should show trip details and status in two columns by default', async () => {
     const agent = await createAgent(server).signIn()
-    const { headers } = await agent.get('/trip-layouts/option-2')
-    const $ = load((await agent.get(headers.location)).result)
+    const $ = load(
+      (await agent.get('/fishing-trips/C34245202608171402')).result
+    )
+    const home = load((await agent.get('/')).result)
     const columns = $(
       '[data-testid="trip-information"] .govuk-grid-column-one-half'
     )
@@ -78,15 +80,39 @@ describe('#tripLayoutsArchive', () => {
       )
       .get()
 
-    expect(headers.location).toBe(
-      '/fishing-trips/C34245202608171402?layout=two-column'
-    )
     expect($('h1').text()).toBe('Trip details')
     expect($('h1').hasClass('govuk-visually-hidden')).toBe(true)
     expect(columns).toEqual([
       'Trip ID|Vessel name|PLN|Created by|User role|Departure date|Departure port|Return date|Return port',
-      'Status|Created on|Received on|Submission method|Amended|Retained catch|Admin port|Admin port code'
+      'Status|Created on|Received on|Submission method|Amended|Amendment reason|Retained catch|Admin port|Admin port code'
     ])
+    expect($('.app-trip-actions--top').text()).toContain(
+      'Amend catch recording'
+    )
+    expect(
+      $('.govuk-tabs__tab')
+        .map((_i, el) => $(el).text().trim())
+        .get()
+    ).toEqual(['Catch breakdown', 'History', 'Notes'])
     expect($('[data-testid="catch-table"]')).toHaveLength(3)
+    expect(home('[data-testid="portal-sections"]').text()).toContain(
+      'Current layout: Refined layout (two-column information).'
+    )
+  })
+
+  test('Should open Option 1.2 as the original layout with Vessel and User tabs', async () => {
+    const agent = await createAgent(server).signIn()
+    const { headers } = await agent.get('/trip-layouts/option-1-2')
+    const $ = load((await agent.get(headers.location)).result)
+
+    expect(headers.location).toBe(
+      '/fishing-trips/C34245202608171402?layout=original'
+    )
+    expect($('h1').text()).toContain('Trip C34245202608171402')
+    expect(
+      $('.govuk-tabs__tab')
+        .map((_i, el) => $(el).text().trim())
+        .get()
+    ).toEqual(['Catch breakdown', 'Vessel', 'User', 'History', 'Notes'])
   })
 })

@@ -43,7 +43,8 @@ describe('#fishingTripProfile', () => {
     const $ = load(result)
 
     expect(statusCode).toBe(statusCodes.ok)
-    expect(clean($('h1').text())).toContain('Trip A45352202606151201')
+    expect(clean($('title').text())).toContain('Trip A45352202606151201')
+    expect($('h1').text()).toBe('Trip details')
     expect(notice($)).toBe(
       'You are viewing Amendment 3 (current). View amended records'
     )
@@ -66,9 +67,7 @@ describe('#fishingTripProfile', () => {
     )
     const current = load((await agent.get(`${AMENDED}?version=current`)).result)
 
-    expect(
-      clean(original('[data-testid="app-page-heading-caption"]').text())
-    ).toBe('Original submitted record')
+    expect(original('h1').text()).toBe('Original submitted record')
     expect(notice(original)).toBe(
       'Original record submitted by Peter Petrelli on 15 June 2026, 12:01.'
     )
@@ -144,11 +143,15 @@ describe('#fishingTripProfile', () => {
     const submitted = load(
       (await agent.get('/fishing-trips/C34245202608171402')).result
     )
-    const summary = ($) =>
-      $('[data-testid="trip-information"] .govuk-summary-list__row')
+    const summary = ($) => {
+      const keys = $(
+        '[data-testid="trip-information"] .govuk-summary-list__row'
+      )
         .map((_i, row) => clean($(row).text()))
         .get()
-        .slice(-3)
+      const amendedAt = keys.findIndex((row) => row.startsWith('Amended '))
+      return keys.slice(amendedAt - 1, amendedAt + 2)
+    }
 
     expect(summary(amended)[0]).toContain('Submission method')
     expect(summary(amended)[1]).toBe('Amended Yes')
@@ -164,9 +167,10 @@ describe('#fishingTripProfile', () => {
     ])
   })
 
-  test('Should show vessel and user details in their own tabs', async () => {
+  test('Should show vessel and user details in their own tabs in the original layout', async () => {
     const $ = load(
-      (await agent.get('/fishing-trips/J12345202608301410')).result
+      (await agent.get('/fishing-trips/J12345202608301410?layout=original'))
+        .result
     )
     const text = (selector) =>
       $(selector)

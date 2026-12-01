@@ -31,6 +31,9 @@
     {% endif %}
   {% endset %}
 
+  {# John Smith and users created in the portal keep the original profile template.
+     Other users from the list show Postal address, then Administration before Status. #}
+  {% if user.legacyProfile or user.createdInPortal %}
   {% set rows = [
     { key: { text: "Full name" }, value: { text: user.fullName } },
     { key: { text: "User ID" }, value: { text: user.id } },
@@ -45,6 +48,17 @@
     {% set rows = rows.concat([{ key: { text: "Invitation email" }, value: { text: user.invitationEmail } }]) %}
   {% endif %}
   {% set rows = rows.concat([{ key: { text: "Created on" }, value: { text: user.createdOn | formatDate("d MMMM yyyy") } }]) %}
+  {% else %}
+  {% set rows = [
+    { key: { text: "Full name" }, value: { text: user.fullName } },
+    { key: { text: "User ID" }, value: { text: user.id } },
+    { key: { text: "Email address" }, value: { html: emailHtml } },
+    { key: { text: "Phone number" }, value: { text: user.telephone or notProvided } },
+    { key: { text: "Postal address" }, value: { html: addressHtml } },
+    { key: { text: "Administration" }, value: { text: user.administration } },
+    { key: { text: "Status" }, value: { html: statusHtml } }
+  ] %}
+  {% endif %}
 
   {{ govukSummaryList({ rows: rows, classes: "app-summary-list--profile" }) }}
 
@@ -156,7 +170,8 @@
       action: "/users/" + user.id + "/notes",
       crumb: crumb,
       notes: user.notes,
-      readOnly: not permissions.userNotes,
+      numbered: true,
+      readOnly: not permissions.addNotes,
       emptyText: "No notes recorded for this user."
     }) }}
   {% endset %}

@@ -1,7 +1,7 @@
 import {
   archiveController,
   optionOneController,
-  optionTwoController
+  optionOneTwoController
 } from './controller.js'
 
 export const tripLayouts = {
@@ -21,8 +21,8 @@ export const tripLayouts = {
         },
         {
           method: 'GET',
-          path: '/trip-layouts/option-2',
-          ...optionTwoController
+          path: '/trip-layouts/option-1-2',
+          ...optionOneTwoController
         }
       ])
     }

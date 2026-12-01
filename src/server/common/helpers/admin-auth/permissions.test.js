@@ -104,10 +104,58 @@ describe('#rolePermissions', () => {
     )
   })
 
-  test('Should hide the user notes form from Other Operations', async () => {
-    await asRole('other-operations')
-    const $ = load((await agent.get('/users/1234')).result)
+  test('Should label FDST vessel link buttons as skipper', async () => {
+    await asRole('fdst')
+    const $ = load((await agent.get('/vessels/lady-jane')).result)
 
-    expect($('textarea[name="note"]')).toHaveLength(0)
+    expect($('a[href="/vessels/lady-jane/users/add"]').text().trim()).toBe(
+      'Add skipper'
+    )
+    expect($('a[href="/vessels/lady-jane/users/remove"]').text().trim()).toBe(
+      'Remove skipper'
+    )
+  })
+
+  test.each(['compliance', 'other-operations'])(
+    'Should stop %s adding notes to users, vessels and trips',
+    async (role) => {
+      await asRole(role)
+      const pages = [
+        '/users/1234',
+        '/vessels/lady-jane',
+        '/fishing-trips/C34245202608171402'
+      ]
+
+      for (const path of pages) {
+        const $ = load((await agent.get(path)).result)
+        expect($('textarea[name="note"]')).toHaveLength(0)
+      }
+
+      const { headers } = await agent.post('/vessels/lady-jane/notes', {
+        note: 'Blocked note'
+      })
+      expect(headers.location).toBe('/users')
+    }
+  )
+
+  test('Should hide user contact details from Other Operations', async () => {
+    await asRole('other-operations')
+    const $ = load((await agent.get('/users')).result)
+    const byEmail = load((await agent.get('/users?s=joe.bloggs@')).result)
+
+    expect(
+      $('[data-testid="users-table"] thead th')
+        .map((_i, el) => $(el).text().trim())
+        .get()
+    ).toEqual([
+      'Name',
+      'Administration',
+      'Status',
+      'Assisted digital',
+      'Created on'
+    ])
+    expect($('main').text()).toContain('Search by name')
+    expect($('main').text()).not.toContain('email or telephone')
+    expect(byEmail('[data-testid="users-empty"]')).toHaveLength(1)
   })
 })

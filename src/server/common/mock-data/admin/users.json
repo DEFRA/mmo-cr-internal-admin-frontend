@@ -272,6 +272,7 @@
   {
     "id": "1234",
     "fullName": "John Smith",
+    "legacyProfile": true,
     "email": "John.Smith@email.com",
     "telephone": "1234567890",
     "address": {

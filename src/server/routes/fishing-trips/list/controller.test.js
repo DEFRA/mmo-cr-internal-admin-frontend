@@ -100,21 +100,16 @@ describe('#fishingTripsList', () => {
     )
   })
 
-  test('Should filter by admin port and RSS number', async () => {
-    const $ = load(
-      (await agent.get('/fishing-trips?admin-port=hastings&rss=X10010')).result
-    )
+  test('Should not offer Admin port or RSS number filters', async () => {
+    const $ = load((await agent.get('/fishing-trips')).result)
 
-    expect(tripIds($).sort()).toEqual([
-      'C34245202608171402',
-      'I10009202606050400'
-    ])
-    expect($('input[name="admin-port"]').val()).toBe('hastings')
+    expect($('input[name="admin-port"]')).toHaveLength(0)
+    expect($('input[name="rss"]')).toHaveLength(0)
   })
 
   test('Should export the filtered trips with admin port, RSS and user role', async () => {
     const { result, headers } = await agent.get(
-      '/fishing-trips/export?admin-port=hastings&rss=X10010'
+      '/fishing-trips/export?vessel=X10010'
     )
     const [header, ...rows] = result.trim().split(/\r?\n/)
 
@@ -125,13 +120,13 @@ describe('#fishingTripsList', () => {
   })
 
   test('Should keep the search for the back link from a trip', async () => {
-    await agent.get('/fishing-trips?admin-port=hastings&page=1')
+    await agent.get('/fishing-trips?created-by=frank&page=1')
     const $ = load(
       (await agent.get('/fishing-trips/C34245202608171402')).result
     )
 
     expect($('.govuk-back-link').attr('href')).toBe(
-      '/fishing-trips?admin-port=hastings&page=1'
+      '/fishing-trips?created-by=frank&page=1'
     )
   })
 })

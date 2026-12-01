@@ -25,18 +25,17 @@ export const archiveController = {
   }
 }
 
-// Option 1 (concise information) is the current trip details layout, showing
-// the example trip's Pots and Trammel net gears only
+// Option 1 (concise information) shows the example trip's Pots and Trammel
+// net gears only
 export const optionOneController = {
   handler(_request, h) {
     return h.redirect(`${EXAMPLE_TRIP}?gear-example=pots-trammel&layout=a`)
   }
 }
 
-// Option 2 (two-column information) shows trip details and record status side
-// by side, with all the example trip's gears
-export const optionTwoController = {
+// Option 1.2 is the original layout, with Vessel and User tabs
+export const optionOneTwoController = {
   handler(_request, h) {
-    return h.redirect(`${EXAMPLE_TRIP}?layout=two-column`)
+    return h.redirect(`${EXAMPLE_TRIP}?layout=original`)
   }
 }

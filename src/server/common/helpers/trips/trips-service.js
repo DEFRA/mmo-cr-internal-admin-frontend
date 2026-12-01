@@ -28,8 +28,6 @@ export function searchTrips(
     to = {},
     vessel = '',
     createdBy = '',
-    adminPort = '',
-    rss = '',
     status = [],
     submissionMethod: methods = []
   } = {}
@@ -65,10 +63,6 @@ export function searchTrips(
     if (createdBy.trim() && !contains(trip.createdBy, createdBy.trim())) {
       return false
     }
-    if (adminPort.trim() && !contains(trip.adminPort, adminPort.trim())) {
-      return false
-    }
-    if (rss.trim() && !contains(trip.rss, rss.trim())) return false
     if (status.length && !status.includes(trip.status)) return false
     if (methods.length && !methods.includes(trip.submissionMethod)) return false
     return true

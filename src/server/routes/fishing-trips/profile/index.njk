@@ -7,9 +7,9 @@
     {% endif %}
   {% endset %}
 
-  {# Layout testing Option 2 (two-column information) has a hidden heading and the action first #}
+  {# The refined two-column layout has a hidden heading and the action at the top right #}
   {% if twoColumnLayout %}
-    <h1 class="govuk-visually-hidden">Trip details</h1>
+    <h1 class="govuk-visually-hidden">{{ caption }}</h1>
   {% else %}
     {{ appPageHeading({ caption: caption, text: "Trip " + trip.tripId }) }}
   {% endif %}
@@ -24,7 +24,7 @@
     </div>
   {% endif %}
 
-  {% if twoColumnLayout %}{{ amendButton | safe }}{% endif %}
+  {% if twoColumnLayout %}<div class="app-trip-actions--top">{{ amendButton | safe }}</div>{% endif %}
 
   <h2 class="govuk-heading-m">Trip information</h2>
 
@@ -59,7 +59,7 @@
     { key: { text: "Amendment reason" }, value: { text: view.amendment.reason if view.amendment else "N/A" } }
   ] %}
 
-  {# Layout testing Option 2 shows trip details and record status in two columns #}
+  {# Trip details and record status in two columns #}
   {% if twoColumnLayout %}
     {% set tripColumn = [
       { key: { text: "Trip ID" }, value: { text: trip.tripId } },
@@ -78,13 +78,11 @@
       { key: { text: "Received on" }, value: { text: trip.receivedOn | formatDate("d MMMM yyyy, HH:mm") } },
       { key: { text: "Submission method" }, value: { text: methodLabel } },
       { key: { text: "Amended" }, value: { text: "Yes" if hasAmendments else "No" } },
+      { key: { text: "Amendment reason" }, value: { text: view.amendment.reason if view.amendment else "N/A" } },
       { key: { text: "Retained catch" }, value: { text: view.retainedCatch } },
       { key: { text: "Admin port" }, value: { text: trip.adminPort } },
       { key: { text: "Admin port code" }, value: { text: trip.portCode } }
     ] %}
-    {% if view.amendment %}
-      {% set statusColumn = statusColumn.concat([{ key: { text: "Amendment reason" }, value: { text: view.amendment.reason } }]) %}
-    {% endif %}
     <div class="govuk-grid-row" data-testid="trip-information">
       <div class="govuk-grid-column-one-half">
         {{ govukSummaryList({ classes: "govuk-!-margin-bottom-9 app-summary-list--profile", rows: tripColumn }) }}
@@ -94,7 +92,7 @@
       </div>
     </div>
   {% elif tabbedLayout %}
-    {# Current layout: vessel and user details are in their own tabs #}
+    {# Original layout: vessel and user details are in their own tabs #}
     {% set tripRows = [
       mainRows[0],
       { key: { text: "PLN" }, value: { text: trip.pln } },
@@ -228,6 +226,7 @@
       numbered: true,
       listFirst: true,
       bordered: true,
+      readOnly: not permissions.addNotes,
       emptyText: "No notes recorded for this trip."
     }) }}
   {% endset %}
