@@ -16,24 +16,11 @@ import {
 } from '#/server/common/helpers/forms/pagination.js'
 import { listHref } from '#/server/common/helpers/search-state.js'
 
-// Trip details layout testing shows the example trip with a subset of its gears
-// (prototype `gearExample`)
-export const GEAR_EXAMPLES = {
-  'pots-trammel': ['Pots', 'Trammel net']
-}
-
 const querySchema = Joi.object({
   version: Joi.string()
     .pattern(/^(original|current|amendment-\d+)$/)
     .optional(),
-  'history-page': Joi.number().integer().min(1).default(1),
-  'gear-example': Joi.string()
-    .valid(...Object.keys(GEAR_EXAMPLES))
-    .optional(),
-  // Layout testing: Option 1 (concise information), Option 1.2 (original
-  // layout, with Vessel and User tabs). Without a layout the refined
-  // two-column layout is shown.
-  layout: Joi.string().valid('a', 'original').optional()
+  'history-page': Joi.number().integer().min(1).default(1)
 })
 
 function versionNotice(trip, view) {
@@ -92,11 +79,6 @@ export const profileController = {
       throw Boom.notFound()
     }
 
-    const exampleGears = GEAR_EXAMPLES[query['gear-example']]
-    if (exampleGears) {
-      view.gears = view.gears.filter((gear) => exampleGears.includes(gear.name))
-    }
-
     const history = paginate(
       trip.history,
       query['history-page'],
@@ -120,8 +102,6 @@ export const profileController = {
       ),
       creatorHref: creator ? `/users/${creator.id}` : null,
       methodLabel: submissionMethod(trip.submissionMethod)?.label,
-      twoColumnLayout: !query.layout,
-      tabbedLayout: query.layout === 'original',
       hasAmendments: trip.amendments.length > 0,
       history: history.items,
       historyPagination: buildPagination({

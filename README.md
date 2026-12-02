@@ -94,8 +94,9 @@ and a mock sign-in ([ADR 0001](docs/adr/0001-mock-sign-in-and-session-mock-data.
   update the service message).
 - The trip details layout **Archive** page lists the earlier layout options; each
   opens the current trip details page, as the archived variants are not built.
-  **Option 1** opens the example trip in layout A (as-is) with its Pots and Trammel net gears only. Trip details pages otherwise show Vessel and User tabs, as in the prototype.
-  **Option 2 (two-column information)** shows trip details and record status side by side (`?layout=two-column`).
+  Trip details pages use **Option 2 (two-column information)**, chosen after user
+  research: trip details and record status side by side, with "Amend catch
+  recording" at the top right for roles that can amend catch.
 - Role-based access follows the prototype
   (`src/server/common/helpers/admin-auth/permissions.js`): navigation, actions and
   pages are limited by role, and blocked pages redirect to Users. Switch roles with

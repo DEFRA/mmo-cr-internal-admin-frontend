@@ -24,18 +24,3 @@ export const archiveController = {
     })
   }
 }
-
-// Option 1 (concise information) shows the example trip's Pots and Trammel
-// net gears only
-export const optionOneController = {
-  handler(_request, h) {
-    return h.redirect(`${EXAMPLE_TRIP}?gear-example=pots-trammel&layout=a`)
-  }
-}
-
-// Option 1.2 is the original layout, with Vessel and User tabs
-export const optionOneTwoController = {
-  handler(_request, h) {
-    return h.redirect(`${EXAMPLE_TRIP}?layout=original`)
-  }
-}
