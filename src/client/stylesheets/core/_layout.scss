@@ -145,6 +145,12 @@
   margin-right: 10px;
 }
 
+// Trip details: "Amend catch recording" sits at the top right
+.app-trip-actions--top {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .app-profile-tabs {
   margin-top: govuk-spacing(2);
 }

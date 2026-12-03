@@ -37,11 +37,9 @@ describe('#userProfile', () => {
       'User ID',
       'Email address',
       'Phone number',
-      'Address',
-      'Status',
-      'Assisted digital status',
+      'Postal address',
       'Administration',
-      'Created on'
+      'Status'
     ])
     expect($('a[href="/users/1235/deactivate"]').text()).toBe('Deactivate user')
     expect(
@@ -66,6 +64,25 @@ describe('#userProfile', () => {
     expect(john('[data-testid="user-vessels"] th').eq(1).text()).toBe(
       'Vessel reference'
     )
+  })
+
+  test('Should keep the original profile template for John Smith', async () => {
+    const $ = load((await agent.get('/users/1234')).result)
+
+    expect(summaryKeys($)).toEqual([
+      'Full name',
+      'User ID',
+      'Email address',
+      'Phone number',
+      'Address',
+      'Status',
+      'Assisted digital status',
+      'Administration',
+      'Created on'
+    ])
+    expect(
+      $('.app-notes__meta').first().text().replace(/\s+/g, ' ').trim()
+    ).toMatch(/^Note \d+ · Maia Bates \(Service Manager\)/)
   })
 
   test('Should return not found for an unknown user', async () => {

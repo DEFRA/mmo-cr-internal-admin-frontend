@@ -18,7 +18,8 @@ const ALL = [
   'accessCatchRecording',
   'amendCatch',
   'exportData',
-  'userNotes'
+  'addNotes',
+  'viewContactDetails'
 ]
 
 const ROLE_PERMISSIONS = {
@@ -27,15 +28,18 @@ const ROLE_PERMISSIONS = {
     'manageUsers',
     'deactivateUsers',
     'linkVessels',
-    'userNotes'
+    'addNotes',
+    'viewContactDetails'
   ],
   helpline: [
     'tripBreakdown',
     'accessCatchRecording',
     'amendCatch',
-    'userNotes'
+    'addNotes',
+    'viewContactDetails'
   ],
-  compliance: ['tripBreakdown', 'exportData'],
+  compliance: ['tripBreakdown', 'exportData', 'viewContactDetails'],
+  // Other Operations cannot add notes or see users' email and telephone number
   'other-operations': ['tripBreakdown', 'exportData'],
   // FDST links users to vessels as Skipper (Master) only
   fdst: [
@@ -44,7 +48,8 @@ const ROLE_PERMISSIONS = {
     'linkVessels',
     'skipperOnly',
     'exportData',
-    'userNotes'
+    'addNotes',
+    'viewContactDetails'
   ],
   'full-ops': [
     'tripBreakdown',
@@ -54,7 +59,8 @@ const ROLE_PERMISSIONS = {
     'accessCatchRecording',
     'amendCatch',
     'exportData',
-    'userNotes'
+    'addNotes',
+    'viewContactDetails'
   ],
   'compliance-with-licensing': [
     'tripBreakdown',
@@ -62,7 +68,8 @@ const ROLE_PERMISSIONS = {
     'deactivateUsers',
     'linkVessels',
     'exportData',
-    'userNotes'
+    'addNotes',
+    'viewContactDetails'
   ]
 }
 
@@ -74,7 +81,7 @@ export function permissionsFor(user) {
   )
 }
 
-// Pages each permission protects. Notes on vessels and trips are open to all roles.
+// Pages each permission protects
 const PROTECTED_PATHS = [
   [/^\/trip-breakdown(\/|$)/, 'tripBreakdown'],
   [/^\/audit-log(\/|$)/, 'auditLog'],
@@ -85,7 +92,7 @@ const PROTECTED_PATHS = [
   [/^\/users\/[^/]+\/vessels\//, 'linkVessels'],
   [/^\/vessels\/[^/]+\/users\//, 'linkVessels'],
   [/^\/users\/[^/]+\/access-catch-recording$/, 'accessCatchRecording'],
-  [/^\/users\/[^/]+\/notes$/, 'userNotes'],
+  [/^\/(users|vessels|fishing-trips)\/[^/]+\/notes$/, 'addNotes'],
   [/^\/fishing-trips\/[^/]+\/amend$/, 'amendCatch'],
   [/^\/fishing-trips\/[^/]+\/pdf$/, 'exportData'],
   [/^\/(vessels|fishing-trips)\/export$/, 'exportData']

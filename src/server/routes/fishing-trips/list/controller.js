@@ -33,8 +33,6 @@ const querySchema = Joi.object({
   'trip-end-date-to-year': datePart,
   vessel: text,
   'created-by': text,
-  'admin-port': text,
-  rss: text,
   status: listOf(TRIP_STATUSES.map((status) => status.value)),
   'submission-method': listOf(SUBMISSION_METHODS.map((method) => method.value)),
   page: Joi.number().integer().min(1).default(1)
@@ -75,18 +73,6 @@ function filterGroups(query, range) {
       value: query['created-by']
     },
     {
-      type: 'text',
-      name: 'admin-port',
-      legend: 'Admin port',
-      value: query['admin-port']
-    },
-    {
-      type: 'text',
-      name: 'rss',
-      legend: 'RSS number',
-      value: query.rss
-    },
-    {
       name: 'status',
       legend: 'Status',
       items: checked(TRIP_STATUSES, query.status)
@@ -113,8 +99,6 @@ function matchingTrips(request) {
     to: range.to,
     vessel: query.vessel,
     createdBy: query['created-by'],
-    adminPort: query['admin-port'],
-    rss: query.rss,
     status: query.status,
     submissionMethod: query['submission-method']
   })

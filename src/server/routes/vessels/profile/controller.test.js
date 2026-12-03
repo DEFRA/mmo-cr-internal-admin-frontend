@@ -70,7 +70,7 @@ describe('#vesselProfile', () => {
     )
 
     expect(rows(byDate, 'vessel-trips')).toEqual([
-      '20 August 2026 E45352202608201402 Alice Wilson Submitted'
+      '20 August 2026 E45352202608201402 Alice Wilson Received'
     ])
     expect(rows(byStatus, 'vessel-trips')).toEqual([
       '14 June 2026 A12345202606151302 John Smith Amended'

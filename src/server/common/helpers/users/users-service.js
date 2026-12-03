@@ -23,10 +23,17 @@ export function statusLabel(status) {
 /**
  * Deactivated users are hidden unless the search matches them or the
  * Deactivated status filter is selected (as described on the Users list).
+ * Roles that cannot see contact details search by name only.
  */
 export function searchUsers(
   users,
-  { s = '', status = [], assistedDigital = [], administration = [] } = {}
+  {
+    s = '',
+    status = [],
+    assistedDigital = [],
+    administration = [],
+    nameOnly = false
+  } = {}
 ) {
   const term = s.trim().toLowerCase()
   const compact = (value) => value.replace(/\s+/g, '')
@@ -35,8 +42,9 @@ export function searchUsers(
     const matchesSearch =
       !term ||
       user.fullName.toLowerCase().includes(term) ||
-      user.email.toLowerCase().includes(term) ||
-      (user.telephone && compact(user.telephone).includes(compact(term)))
+      (!nameOnly &&
+        (user.email.toLowerCase().includes(term) ||
+          (user.telephone && compact(user.telephone).includes(compact(term)))))
 
     if (!matchesSearch) return false
     if (status.length && !status.includes(user.status)) return false

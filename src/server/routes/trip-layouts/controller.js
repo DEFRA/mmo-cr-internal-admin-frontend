@@ -24,19 +24,3 @@ export const archiveController = {
     })
   }
 }
-
-// Option 1 (concise information) is the current trip details layout, showing
-// the example trip's Pots and Trammel net gears only
-export const optionOneController = {
-  handler(_request, h) {
-    return h.redirect(`${EXAMPLE_TRIP}?gear-example=pots-trammel&layout=a`)
-  }
-}
-
-// Option 2 (two-column information) shows trip details and record status side
-// by side, with all the example trip's gears
-export const optionTwoController = {
-  handler(_request, h) {
-    return h.redirect(`${EXAMPLE_TRIP}?layout=two-column`)
-  }
-}

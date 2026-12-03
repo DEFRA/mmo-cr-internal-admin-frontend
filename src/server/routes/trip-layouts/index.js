@@ -1,8 +1,4 @@
-import {
-  archiveController,
-  optionOneController,
-  optionTwoController
-} from './controller.js'
+import { archiveController } from './controller.js'
 
 export const tripLayouts = {
   plugin: {
@@ -13,16 +9,6 @@ export const tripLayouts = {
           method: 'GET',
           path: '/trip-layouts/archive',
           ...archiveController
-        },
-        {
-          method: 'GET',
-          path: '/trip-layouts/option-1',
-          ...optionOneController
-        },
-        {
-          method: 'GET',
-          path: '/trip-layouts/option-2',
-          ...optionTwoController
         }
       ])
     }

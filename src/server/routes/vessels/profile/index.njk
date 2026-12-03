@@ -49,9 +49,10 @@
       </tbody>
     </table>
     {% if permissions.linkVessels %}
+    {% set linkNoun = "skipper" if permissions.skipperOnly else "user" %}
     <div class="app-tab-actions">
-      {{ govukButton({ text: "Add user", href: "/vessels/" + vessel.id + "/users/add" }) }}
-      {{ govukButton({ text: "Remove user", href: "/vessels/" + vessel.id + "/users/remove", classes: "govuk-button--warning" }) }}
+      {{ govukButton({ text: "Add " + linkNoun, href: "/vessels/" + vessel.id + "/users/add" }) }}
+      {{ govukButton({ text: "Remove " + linkNoun, href: "/vessels/" + vessel.id + "/users/remove", classes: "govuk-button--warning" }) }}
     </div>
     {% endif %}
   {% endset %}
@@ -130,6 +131,7 @@
       notes: vessel.notes,
       numbered: true,
       listFirst: true,
+      readOnly: not permissions.addNotes,
       emptyText: "No notes recorded for " + vessel.name + "."
     }) }}
   {% endset %}

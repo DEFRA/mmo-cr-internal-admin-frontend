@@ -45,27 +45,12 @@ describe('#tripLayoutsArchive', () => {
     expect(links.first().attr('target')).toBe('_blank')
   })
 
-  test('Should open Option 1 as the example trip with its Pots and Trammel net gears only', async () => {
+  test('Should show trip details and status in two columns by default', async () => {
     const agent = await createAgent(server).signIn()
-    const { statusCode, headers } = await agent.get('/trip-layouts/option-1')
-    const $ = load((await agent.get(headers.location)).result)
-
-    expect(statusCode).toBe(statusCodes.found)
-    expect(headers.location).toBe(
-      '/fishing-trips/C34245202608171402?gear-example=pots-trammel&layout=a'
+    const $ = load(
+      (await agent.get('/fishing-trips/C34245202608171402')).result
     )
-    expect(
-      $('#catch-breakdown h3')
-        .map((_i, el) => $(el).text().trim())
-        .get()
-    ).toEqual(['Gear 1: Pots', 'Gear 2: Trammel net'])
-    expect($('[data-testid="catch-table"]')).toHaveLength(2)
-  })
-
-  test('Should open Option 2 with trip details and status in two columns', async () => {
-    const agent = await createAgent(server).signIn()
-    const { headers } = await agent.get('/trip-layouts/option-2')
-    const $ = load((await agent.get(headers.location)).result)
+    const home = load((await agent.get('/')).result)
     const columns = $(
       '[data-testid="trip-information"] .govuk-grid-column-one-half'
     )
@@ -78,15 +63,40 @@ describe('#tripLayoutsArchive', () => {
       )
       .get()
 
-    expect(headers.location).toBe(
-      '/fishing-trips/C34245202608171402?layout=two-column'
-    )
     expect($('h1').text()).toBe('Trip details')
     expect($('h1').hasClass('govuk-visually-hidden')).toBe(true)
     expect(columns).toEqual([
       'Trip ID|Vessel name|PLN|Created by|User role|Departure date|Departure port|Return date|Return port',
-      'Status|Created on|Received on|Submission method|Amended|Retained catch|Admin port|Admin port code'
+      'Status|Created on|Received on|Submission method|Amended|Amendment reason|Retained catch|Admin port|Admin port code'
     ])
+    expect($('.app-trip-actions--top').text()).toContain(
+      'Amend catch recording'
+    )
+    expect(
+      $('.govuk-tabs__tab')
+        .map((_i, el) => $(el).text().trim())
+        .get()
+    ).toEqual(['Catch breakdown', 'History', 'Notes'])
     expect($('[data-testid="catch-table"]')).toHaveLength(3)
+    expect(home('[data-testid="portal-sections"]').text()).toContain(
+      'Current layout: Option 2 (two-column information).'
+    )
+  })
+
+  test('Should no longer offer Option 1 or Option 1.2', async () => {
+    const agent = await createAgent(server).signIn()
+    const home = load((await agent.get('/')).result)
+    const statuses = await Promise.all(
+      ['/trip-layouts/option-1', '/trip-layouts/option-1-2'].map(
+        async (url) => (await agent.get(url)).statusCode
+      )
+    )
+    const oldLink = await agent.get(
+      '/fishing-trips/C34245202608171402?gear-example=pots-trammel&layout=a'
+    )
+
+    expect(home('a[href^="/trip-layouts/option-"]')).toHaveLength(0)
+    expect(statuses).toEqual([statusCodes.notFound, statusCodes.notFound])
+    expect(oldLink.headers.location).toBe('/fishing-trips/C34245202608171402')
   })
 })

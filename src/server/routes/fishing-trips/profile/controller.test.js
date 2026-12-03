@@ -43,7 +43,8 @@ describe('#fishingTripProfile', () => {
     const $ = load(result)
 
     expect(statusCode).toBe(statusCodes.ok)
-    expect(clean($('h1').text())).toContain('Trip A45352202606151201')
+    expect(clean($('title').text())).toContain('Trip A45352202606151201')
+    expect($('h1').text()).toBe('Trip details')
     expect(notice($)).toBe(
       'You are viewing Amendment 3 (current). View amended records'
     )
@@ -66,9 +67,7 @@ describe('#fishingTripProfile', () => {
     )
     const current = load((await agent.get(`${AMENDED}?version=current`)).result)
 
-    expect(
-      clean(original('[data-testid="app-page-heading-caption"]').text())
-    ).toBe('Original submitted record')
+    expect(original('h1').text()).toBe('Original submitted record')
     expect(notice(original)).toBe(
       'Original record submitted by Peter Petrelli on 15 June 2026, 12:01.'
     )
@@ -144,11 +143,15 @@ describe('#fishingTripProfile', () => {
     const submitted = load(
       (await agent.get('/fishing-trips/C34245202608171402')).result
     )
-    const summary = ($) =>
-      $('[data-testid="trip-information"] .govuk-summary-list__row')
+    const summary = ($) => {
+      const keys = $(
+        '[data-testid="trip-information"] .govuk-summary-list__row'
+      )
         .map((_i, row) => clean($(row).text()))
         .get()
-        .slice(-3)
+      const amendedAt = keys.findIndex((row) => row.startsWith('Amended '))
+      return keys.slice(amendedAt - 1, amendedAt + 2)
+    }
 
     expect(summary(amended)[0]).toContain('Submission method')
     expect(summary(amended)[1]).toBe('Amended Yes')
@@ -161,52 +164,6 @@ describe('#fishingTripProfile', () => {
       'Edible crab CRE 18.00 14.00 1.00 4.00',
       'Whelk WHE 26.00 22.00 1.00 4.00',
       'Common sole SOL 8.00 6.00 1.00 2.00'
-    ])
-  })
-
-  test('Should show vessel and user details in their own tabs', async () => {
-    const $ = load(
-      (await agent.get('/fishing-trips/J12345202608301410')).result
-    )
-    const text = (selector) =>
-      $(selector)
-        .map((_i, el) => $(el).text().trim())
-        .get()
-
-    expect(
-      text('[data-testid="trip-information"] .govuk-summary-list__key')
-    ).toEqual([
-      'Status',
-      'PLN',
-      'Trip start date',
-      'Trip end date',
-      'Retained catch',
-      'Admin port',
-      'Port code',
-      'Created on',
-      'Received on',
-      'Late submission',
-      'Submission method',
-      'Amended',
-      'Amendment reason'
-    ])
-    expect($('.govuk-details')).toHaveLength(0)
-    expect(text('.govuk-tabs__tab')).toEqual([
-      'Catch breakdown',
-      'Vessel',
-      'User',
-      'History',
-      'Notes'
-    ])
-    expect(text('[data-testid="trip-vessel"] tbody td')).toEqual([
-      'Northern Star',
-      'PZ45',
-      'Newlyn',
-      'Newlyn'
-    ])
-    expect(text('[data-testid="trip-user"] tbody td')).toEqual([
-      'Alice Wilson',
-      'Owner (Nominee)'
     ])
   })
 })

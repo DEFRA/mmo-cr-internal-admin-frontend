@@ -4,7 +4,7 @@ export const VESSEL_STATUSES = [
 ]
 
 export const TRIP_STATUSES = [
-  { value: 'submitted', text: 'Submitted', tagClass: 'govuk-tag--green' },
+  { value: 'submitted', text: 'Received', tagClass: 'govuk-tag--green' },
   { value: 'amended', text: 'Amended', tagClass: 'govuk-tag--blue' },
   { value: 'late', text: 'Late', tagClass: 'govuk-tag--red' }
 ]
