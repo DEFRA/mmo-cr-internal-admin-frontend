@@ -9,8 +9,8 @@
 > 5. Implement section by section in the order in §10. After each section, compare every page with its screenshot and output a summary. Stop for review before starting the next section.
 
 - Prototype: <https://snd-mmo-fes-prototype-wa.azurewebsites.net/catch-records-v2/index> (password protected, GOV.UK Prototype Kit)
-- Screenshots captured: 16 November 2026, desktop viewport 1280 px, signed in as the **Service Manager** role.
-- Capture status: **Common** and **Users** are complete. **Vessels, Fishing trips, Trip breakdown, Trip layouts, Audit log, Banner message and Role previews have no screenshots yet** (see §9). Their pages and fields come from a crawl of the prototype's HTML.
+- Screenshots captured: 9 December 2026 from the dev environment (<https://mmo-cr-internal-admin-frontend.dev.cdp-int.defra.cloud/>), desktop viewport 1280 px, signed in as the **Service Manager** role.
+- Capture status: every section has screenshots, grouped by feature in [`../admin-screens/`](../admin-screens/). See the index in [`../admin-screens/README.md`](../admin-screens/README.md).
 
 ---
 
@@ -32,67 +32,19 @@
 
 ## 2. Screenshot manifest
 
-Files are in [`../admin-screens/`](../admin-screens/). Each image shows one page in one state.
+Files are in [`../admin-screens/`](../admin-screens/), one folder per feature. Each image shows one page in one state. The full list of files is in [`../admin-screens/README.md`](../admin-screens/README.md).
 
-### 2.1 Common
-
-| #   | Page                                  | State                 | File                                                                                                    |
-| --- | ------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------- |
-| C1  | Portal home (back-office index)       | default               | [00-common-portal-home.png](../admin-screens/00-common-portal-home.png)                                 |
-| C2  | Header (inner pages)                  | default, Users active | [01-common-header.png](../admin-screens/01-common-header.png)                                           |
-| C3  | Footer (inner pages)                  | default               | [02-common-footer.png](../admin-screens/02-common-footer.png)                                           |
-| C4  | Page not found (target of "Sign out") | 404                   | [03-common-page-not-found.png](../admin-screens/03-common-page-not-found.png)                           |
-| C5  | Sign in                               | default               | [04-common-sign-in-default.png](../admin-screens/04-common-sign-in-default.png)                         |
-| C6  | Sign in                               | validation errors     | [05-common-sign-in-errors.png](../admin-screens/05-common-sign-in-errors.png)                           |
-| C7  | After sign in → portal home           | success               | [06-common-sign-in-success-destination.png](../admin-screens/06-common-sign-in-success-destination.png) |
-
-### 2.2 Users (complete)
-
-| #    | Page                                          | State                                 | File                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| ---- | --------------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| U1   | Users list                                    | default                               | [10-users-list-default.png](../admin-screens/10-users-list-default.png)                                                                                                                                                                                                                                                                                                                                                      |
-| U1a  | Users list                                    | Filters panel open                    | [10a-users-list-filters-open.png](../admin-screens/10a-users-list-filters-open.png)                                                                                                                                                                                                                                                                                                                                          |
-| U2   | Create a new user                             | default                               | [14-users-create-default.png](../admin-screens/14-users-create-default.png)                                                                                                                                                                                                                                                                                                                                                  |
-| U2a  | Create a new user                             | all errors (empty submit)             | [15-users-create-errors.png](../admin-screens/15-users-create-errors.png)                                                                                                                                                                                                                                                                                                                                                    |
-| U2b  | Create a new user                             | errors when assisted digital = Yes    | [15b-users-create-errors-assisted-digital.png](../admin-screens/15b-users-create-errors-assisted-digital.png)                                                                                                                                                                                                                                                                                                                |
-| U2c  | Create a new user                             | filled (valid)                        | [16-users-create-filled.png](../admin-screens/16-users-create-filled.png)                                                                                                                                                                                                                                                                                                                                                    |
-| U3   | User created (confirmation)                   | success                               | [17-users-create-confirmation.png](../admin-screens/17-users-create-confirmation.png)                                                                                                                                                                                                                                                                                                                                        |
-| U4   | User profile, Accepted user                   | default (Vessels tab)                 | [20-users-profile-accepted.png](../admin-screens/20-users-profile-accepted.png)                                                                                                                                                                                                                                                                                                                                              |
-| U4a  | User profile                                  | Vessels tab                           | [20-users-profile-accepted-tab-vessels.png](../admin-screens/20-users-profile-accepted-tab-vessels.png)                                                                                                                                                                                                                                                                                                                      |
-| U4b  | User profile                                  | Fishing trips tab                     | [20-users-profile-accepted-tab-fishing-trips.png](../admin-screens/20-users-profile-accepted-tab-fishing-trips.png)                                                                                                                                                                                                                                                                                                          |
-| U4c  | User profile                                  | History tab                           | [20-users-profile-accepted-tab-history.png](../admin-screens/20-users-profile-accepted-tab-history.png)                                                                                                                                                                                                                                                                                                                      |
-| U4d  | User profile                                  | Notes tab (empty)                     | [20-users-profile-accepted-tab-notes.png](../admin-screens/20-users-profile-accepted-tab-notes.png)                                                                                                                                                                                                                                                                                                                          |
-| U5   | User profile, Invited user                    | default + tabs                        | [21-users-profile-invited.png](../admin-screens/21-users-profile-invited.png), [vessels](../admin-screens/21-users-profile-invited-tab-vessels.png), [fishing trips](../admin-screens/21-users-profile-invited-tab-fishing-trips.png), [history](../admin-screens/21-users-profile-invited-tab-history.png), [notes](../admin-screens/21-users-profile-invited-tab-notes.png)                                                |
-| U5a  | User profile, newly created user              | invited, with extra rows              | [21b-users-profile-newly-created.png](../admin-screens/21b-users-profile-newly-created.png)                                                                                                                                                                                                                                                                                                                                  |
-| U6   | User profile, older template (`user-profile`) | reference only, see §11               | [22-users-profile-legacy-layout.png](../admin-screens/22-users-profile-legacy-layout.png), [vessels](../admin-screens/22-users-profile-legacy-layout-tab-vessels.png), [fishing trips](../admin-screens/22-users-profile-legacy-layout-tab-fishing-trips.png), [history](../admin-screens/22-users-profile-legacy-layout-tab-history.png), [notes with entry](../admin-screens/22-users-profile-legacy-layout-tab-notes.png) |
-| U7   | Amend user                                    | default (pre-filled)                  | [25-users-amend-default.png](../admin-screens/25-users-amend-default.png)                                                                                                                                                                                                                                                                                                                                                    |
-| U7a  | Amend user                                    | validation errors                     | [26-users-amend-errors.png](../admin-screens/26-users-amend-errors.png)                                                                                                                                                                                                                                                                                                                                                      |
-| U7b  | User profile                                  | "User details updated" banner         | [26b-users-amend-saved.png](../admin-screens/26b-users-amend-saved.png)                                                                                                                                                                                                                                                                                                                                                      |
-| U8   | Deactivate user?                              | confirmation                          | [27-users-deactivate-confirm.png](../admin-screens/27-users-deactivate-confirm.png)                                                                                                                                                                                                                                                                                                                                          |
-| U8a  | User profile                                  | "User deactivated" banner             | [28-users-deactivate-success.png](../admin-screens/28-users-deactivate-success.png)                                                                                                                                                                                                                                                                                                                                          |
-| U9   | Add a vessel (to user)                        | default                               | [29-users-add-vessel-default.png](../admin-screens/29-users-add-vessel-default.png)                                                                                                                                                                                                                                                                                                                                          |
-| U9a  | Add a vessel                                  | autocomplete results                  | [30a-users-add-vessel-autocomplete.png](../admin-screens/30a-users-add-vessel-autocomplete.png)                                                                                                                                                                                                                                                                                                                              |
-| U9b  | User profile                                  | "Vessel added" banner                 | [30b-users-add-vessel-success.png](../admin-screens/30b-users-add-vessel-success.png)                                                                                                                                                                                                                                                                                                                                        |
-| U9c  | User profile                                  | vessel linked (table)                 | [30c-users-profile-with-vessel.png](../admin-screens/30c-users-profile-with-vessel.png)                                                                                                                                                                                                                                                                                                                                      |
-| U10  | Remove a vessel                               | default                               | [31-users-remove-vessel-default.png](../admin-screens/31-users-remove-vessel-default.png)                                                                                                                                                                                                                                                                                                                                    |
-| U10a | Remove a vessel                               | no linked vessels                     | [31c-users-remove-vessel-none-linked.png](../admin-screens/31c-users-remove-vessel-none-linked.png)                                                                                                                                                                                                                                                                                                                          |
-| U11  | Fishing trips filtered by user                | from "View all fishing trips for …"   | [33-users-fishing-trips-by-user.png](../admin-screens/33-users-fishing-trips-by-user.png)                                                                                                                                                                                                                                                                                                                                    |
-| U12  | Notes tab                                     | empty note submitted (no error shown) | [34-users-note-errors.png](../admin-screens/34-users-note-errors.png)                                                                                                                                                                                                                                                                                                                                                        |
-| U12a | Notes tab                                     | note saved                            | [34b-users-note-saved.png](../admin-screens/34b-users-note-saved.png)                                                                                                                                                                                                                                                                                                                                                        |
-
-### 2.3 Other sections: screenshots pending
-
-These file names are reserved. Capture them before implementing each section (see §9).
-
-| Section        | Reserved files                                                                                                                                                                                                                                                                                                                                                                                                  |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Vessels        | `40-vessels-list-default`, `40a-vessels-list-filters-open`, `43-vessels-profile` (+ `-tab-users`, `-tab-fishing-trips`, `-tab-history`, `-tab-notes`), `44-vessels-add-user-default`, `44a-…-autocomplete`, `44b-…-success`, `45-vessels-remove-user-default`, `45b-…-success`, `46-vessels-note-saved`, `47-vessels-fishing-trips-for-vessel`                                                                  |
-| Fishing trips  | `50-trips-list-default`, `50a-trips-list-filters-open`, `55-trips-profile-submitted` (+ `-tab-catch-breakdown`, `-tab-history`, `-tab-notes`), `55a-…-other-trip-information-open`, `55b-…-add-correction-open`, `55c-trips-amend-catch-recording`, `55d-trips-profile-original-version`, `56-trips-profile-amended`, `57-trips-profile-late`, `58-trips-version-history`, `59-trips-profile-amendment-version` |
-| Trip breakdown | `60-trip-breakdown-default`, `60a-trip-breakdown-filters-open`                                                                                                                                                                                                                                                                                                                                                  |
-| Trip layouts   | `65-trip-layout-option-1-concise`, `66-trip-layout-option-2-all-information`, `67-trip-layout-archive-index`, `68-trip-layout-archive-{as-is,b,b2,c,d,e,e2,f,f2}`                                                                                                                                                                                                                                               |
-| Audit log      | `70-audit-log-default`, `70a-audit-log-filters-open`                                                                                                                                                                                                                                                                                                                                                            |
-| Banner message | `80-banner-message-default`, `81-banner-message-empty-submit`, `82-banner-message-saved`                                                                                                                                                                                                                                                                                                                        |
-| Role previews  | `90-role-{service-manager,fishing-vessel-licensing,helpline,compliance,other-operations,fdst,full-ops,compliance-with-licensing}`                                                                                                                                                                                                                                                                               |
+| Folder                                                      | Feature                                                                                  |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [`00-common/`](../admin-screens/00-common/)                 | Portal home, header, footer, cookies, page not found, role previews                      |
+| [`01-sign-in/`](../admin-screens/01-sign-in/)               | Sign in, validation errors, success, sign out                                            |
+| [`02-users/`](../admin-screens/02-users/)                   | Users list, create, profile tabs, amend, deactivate/reactivate, add/remove vessel, notes |
+| [`03-vessels/`](../admin-screens/03-vessels/)               | Vessels list, profile tabs, add/remove user, notes                                       |
+| [`04-fishing-trips/`](../admin-screens/04-fishing-trips/)   | Fishing trips list, trip details by status, versions, notes                              |
+| [`05-trip-breakdown/`](../admin-screens/05-trip-breakdown/) | Trip breakdown list, filters, search                                                     |
+| [`06-archive/`](../admin-screens/06-archive/)               | Archived trip details layouts                                                            |
+| [`07-audit-log/`](../admin-screens/07-audit-log/)           | Audit log list, filters, search                                                          |
+| [`08-banner-message/`](../admin-screens/08-banner-message/) | Banner message default, filled, saved                                                    |
 
 ---
 
@@ -201,8 +153,8 @@ Light grey background (`#f3f2f1`) with a **blue top border** (~10 px, `#1d70b8`)
 
 ### C5/C6. Sign in (`/sign-in`)
 
-![Sign in](../admin-screens/04-common-sign-in-default.png)
-![Sign in errors](../admin-screens/05-common-sign-in-errors.png)
+![Sign in](../admin-screens/01-sign-in/01-sign-in-default.png)
+![Sign in errors](../admin-screens/01-sign-in/02-sign-in-errors-both-empty.png)
 
 - H1 **Sign in**. Body text: "Use a test email address and password for this prototype. Do not use your real sign-in details."
 - Fields: **Email address** (email, required), **Password** (password, required). Button: **Sign in**.
@@ -213,7 +165,7 @@ Light grey background (`#f3f2f1`) with a **blue top border** (~10 px, `#1d70b8`)
 
 ### C1. Portal home (`/`)
 
-![Portal home](../admin-screens/00-common-portal-home.png)
+![Portal home](../admin-screens/00-common/10-portal-home.png)
 
 - Caption "Back office" with H1 **Web Administration Portal**.
 - Table **Back-office sections** (Section | Description):
@@ -228,7 +180,7 @@ Light grey background (`#f3f2f1`) with a **blue top border** (~10 px, `#1d70b8`)
 
 ### C4. Page not found
 
-![404](../admin-screens/03-common-page-not-found.png)
+![404](../admin-screens/00-common/13-page-not-found.png)
 Standard "Page not found" page inside the admin layout.
 
 ---
@@ -237,8 +189,8 @@ Standard "Page not found" page inside the admin layout.
 
 ### U1. Users list (`/users`)
 
-![Users list](../admin-screens/10-users-list-default.png)
-![Filters open](../admin-screens/10a-users-list-filters-open.png)
+![Users list](../admin-screens/02-users/01-users-list-default.png)
+![Filters open](../admin-screens/02-users/02-users-list-filters-open.png)
 
 - **Entry:** "Users" in the header nav, or the Users link on Portal home.
 - H1 **Users** → green button **Create a new user** (→ U2).
@@ -275,10 +227,10 @@ Also seed Frank Castle (1237), Peter Petrelli (1238), Alice Wilson (1239) and Et
 
 ### U2. Create a new user (`/users/create`)
 
-![Create](../admin-screens/14-users-create-default.png)
-![Errors](../admin-screens/15-users-create-errors.png)
-![Errors – assisted digital](../admin-screens/15b-users-create-errors-assisted-digital.png)
-![Filled](../admin-screens/16-users-create-filled.png)
+![Create](../admin-screens/02-users/10-users-create-default.png)
+![Errors](../admin-screens/02-users/11-users-create-errors.png)
+![Errors – assisted digital](../admin-screens/02-users/12-users-create-errors-assisted-digital.png)
+![Filled](../admin-screens/02-users/13-users-create-filled.png)
 
 - Back link **Back to users** → U1. H1 **Create a new user**. Body text: "Create a user account. You can link the user to a vessel after the account is created."
 
@@ -301,7 +253,7 @@ Also seed Frank Castle (1237), Peter Petrelli (1238), Alice Wilson (1239) and Et
 
 ### U3. User created (`/users/create/confirmation/{userId}`)
 
-![User created](../admin-screens/17-users-create-confirmation.png)
+![User created](../admin-screens/02-users/14-users-create-confirmation.png)
 
 - Back link **Back to users**.
 - Panel title **User created**. Body: "Invitation email marked as sent to **{email}**".
@@ -312,9 +264,9 @@ Also seed Frank Castle (1237), Peter Petrelli (1238), Alice Wilson (1239) and Et
 
 ### U4/U5. User profile (`/users/{userId}`)
 
-![Accepted](../admin-screens/20-users-profile-accepted.png)
-![Invited](../admin-screens/21-users-profile-invited.png)
-![Newly created](../admin-screens/21b-users-profile-newly-created.png)
+![Accepted](../admin-screens/02-users/20-users-profile-accepted-with-vessel.png)
+![Invited](../admin-screens/02-users/22-users-profile-invited.png)
+![Newly created](../admin-screens/02-users/15-users-profile-newly-created.png)
 
 - Back link **Back to users**. Caption "User profile", H1 = full name.
 - Summary rows: **Full name**, **User ID**, **Email address** (mailto link), **Phone number** ("Not provided" if empty), **Address** (multi-line including county, "Not provided" if empty), **Status** (tag, with a **Deactivate user** link below it, or **Reactivate user** when deactivated), **Assisted digital status**, **Administration**, **Created on**.
@@ -329,9 +281,9 @@ Also seed Frank Castle (1237), Peter Petrelli (1238), Alice Wilson (1239) and Et
 
 ### U7. Amend user (`/users/{userId}/amend`)
 
-![Amend](../admin-screens/25-users-amend-default.png)
-![Amend errors](../admin-screens/26-users-amend-errors.png)
-![Saved](../admin-screens/26b-users-amend-saved.png)
+![Amend](../admin-screens/02-users/30-users-amend-default.png)
+![Amend errors](../admin-screens/02-users/31-users-amend-errors.png)
+![Saved](../admin-screens/02-users/32-users-amend-saved.png)
 
 - H1 **Amend user**. Same fields as U2, pre-filled, **except there is no assisted digital question**.
 - Same required fields and error messages as U2 (U7a shows full name, address line 1 and postcode).
@@ -340,8 +292,8 @@ Also seed Frank Castle (1237), Peter Petrelli (1238), Alice Wilson (1239) and Et
 
 ### U8. Deactivate user? (`/users/{userId}/deactivate`)
 
-![Deactivate](../admin-screens/27-users-deactivate-confirm.png)
-![Deactivated](../admin-screens/28-users-deactivate-success.png)
+![Deactivate](../admin-screens/02-users/40-users-deactivate-confirm.png)
+![Deactivated](../admin-screens/02-users/41-users-deactivate-success.png)
 
 - Caption "User account", H1 **Deactivate {name}?** Body: "They will no longer be able to access the service. Their user record, vessel links and trip history will be kept."
 - Summary rows: Name, User ID, Current status.
@@ -351,10 +303,10 @@ Also seed Frank Castle (1237), Peter Petrelli (1238), Alice Wilson (1239) and Et
 
 ### U9. Add a vessel (`/users/{userId}/vessels/add`)
 
-![Add vessel](../admin-screens/29-users-add-vessel-default.png)
-![Autocomplete](../admin-screens/30a-users-add-vessel-autocomplete.png)
-![Vessel added](../admin-screens/30b-users-add-vessel-success.png)
-![Profile with vessel](../admin-screens/30c-users-profile-with-vessel.png)
+![Add vessel](../admin-screens/02-users/50-users-add-vessel-default.png)
+![Autocomplete](../admin-screens/02-users/51-users-add-vessel-autocomplete.png)
+![Vessel added](../admin-screens/02-users/53-users-add-vessel-success.png)
+![Profile with vessel](../admin-screens/02-users/20-users-profile-accepted-with-vessel-tab-vessels.png)
 
 - Back link **Back to user profile**. Caption = user name, H1 **Add a vessel**.
 - **Vessel**: autocomplete, hint "Search by vessel name, PLN or RSS number." Options are shown as `Name (PLN)`: Lady Jane (PZ1), Quatro (WY43), Sea Otter (RX09), Northern Star (PZ45), Bubbles (PZ99), …
@@ -365,8 +317,8 @@ Also seed Frank Castle (1237), Peter Petrelli (1238), Alice Wilson (1239) and Et
 
 ### U10. Remove a vessel (`/users/{userId}/vessels/remove`)
 
-![Remove vessel](../admin-screens/31-users-remove-vessel-default.png)
-![No vessels](../admin-screens/31c-users-remove-vessel-none-linked.png)
+![Remove vessel](../admin-screens/02-users/60-users-remove-vessel-default.png)
+![No vessels](../admin-screens/02-users/63-users-remove-vessel-none-linked.png)
 
 - Back link **Back to user profile**. Caption = user name, H1 **Remove a vessel**.
 - **Vessel** autocomplete, limited to vessels linked to this user. Buttons: **Remove a vessel** and **Cancel** (link).
@@ -375,14 +327,14 @@ Also seed Frank Castle (1237), Peter Petrelli (1238), Alice Wilson (1239) and Et
 
 ### U11. Fishing trips for a user
 
-![Trips by user](../admin-screens/33-users-fishing-trips-by-user.png)
+![Trips by user](../admin-screens/02-users/80-users-fishing-trips-by-user.png)
 This is the Fishing trips list pre-filtered by `created-by={name}`. Build it in the Fishing trips section and reuse it here.
 
 ---
 
-## 8. Page specifications: other sections (from the crawl, screenshots pending)
+## 8. Page specifications: other sections
 
-> Capture the screenshots in §2.3 and finish these specs before implementing them. The fields and copy below come from the prototype's HTML.
+> The fields and copy below come from the prototype's HTML. Screenshots for each section are in [`../admin-screens/`](../admin-screens/) (see §2); check them before implementing.
 
 ### 8.1 Vessels list (`/vessels`)
 
@@ -461,15 +413,14 @@ This is the Fishing trips list pre-filtered by `created-by={name}`. Build it in 
 
 ---
 
-## 9. Capturing the pending screenshots
+## 9. Re-capturing the screenshots
 
-The Users and Common screenshots were taken with headless Chrome at 1280 × 900, full page, signed in as Service Manager. To finish the remaining sections, use the same setup:
+The screenshots were taken with headless Chromium (Playwright) at 1280 × 900, full page, signed in as Service Manager. To refresh them, use the same setup:
 
-1. Sign in to the prototype (password page, then the admin **Sign in** with any test email and password).
-2. Open the portal home and select **Service Manager** under Role-based access.
-3. For each file in §2.3, open the page, set up the state (open Filters, select a tab, submit empty, etc.) and save a full-page 1280 px PNG with the reserved name.
+1. Sign in to the portal with any test email address and password.
+2. Use a fresh browser session for each feature so it starts from the seed data (or use **Clear data** in the portal-home footer).
+3. For each file in [`../admin-screens/README.md`](../admin-screens/README.md), open the page, set up the state (open Filters, select a tab, submit empty, etc.) and save a full-page 1280 px PNG with the same name, in the same feature folder.
 4. Do **not** use the VS Code embedded browser for this. It renders at a narrow width and produces cropped or mobile layouts.
-5. Use **Clear data** in the portal-home footer to reset the prototype to its seed data before capturing.
 
 ---
 
