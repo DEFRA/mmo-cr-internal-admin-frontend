@@ -2,6 +2,7 @@ import { SUBMISSION_METHODS } from './constants.js'
 import { toIsoDate } from '../vessels/vessels-service.js'
 import { TRIP_STATUSES } from '../vessels/constants.js'
 import { toCsv } from '../csv/csv.js'
+import { createNote } from '../notes/notes.js'
 
 const contains = (value, term) =>
   (value ?? '').toLowerCase().includes(term.toLowerCase())
@@ -114,9 +115,11 @@ export function tripVersion(trip, version) {
   }
 }
 
-export function addTripNote(trip, text, actor) {
+export function addTripNote(trip, text, actor, correctionOf) {
   const dateTime = new Date().toISOString()
-  trip.notes.unshift({ author: actor.name, role: actor.role, dateTime, text })
+  trip.notes.unshift(
+    createNote(trip.notes, { text, correctionOf, dateTime }, actor)
+  )
   trip.history.unshift({
     dateTime,
     action: 'Note added',

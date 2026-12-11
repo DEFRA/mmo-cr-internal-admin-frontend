@@ -37,3 +37,21 @@
 .app-notes__form--bordered {
   margin-top: 60px;
 }
+
+// "Add correction" and "Cancel correction" are buttons styled as links
+.app-notes__link-button {
+  @include govuk-font($size: 19);
+  padding: 0;
+  border: 0;
+  color: $govuk-link-colour;
+  background: none;
+  cursor: pointer;
+}
+
+.app-notes__correct {
+  margin-bottom: govuk-spacing(2);
+}
+
+.app-notes__correction-of {
+  margin-bottom: govuk-spacing(1);
+}

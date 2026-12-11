@@ -29,20 +29,25 @@ describe('#tripLayoutsArchive', () => {
     expect(links).toHaveLength(9)
     expect(links.map((_i, el) => $(el).text().split(/[ :]/)[0]).get()).toEqual([
       'A',
-      'A2',
+      'C',
       'B',
       'B2',
-      'C',
       'E',
       'E2',
       'F',
-      'F2'
+      'F2',
+      'D'
     ])
     expect(links.first().text()).toBe('A (as-is) (opens in new tab)')
     expect(links.map((_i, el) => $(el).attr('href')).get()).toEqual(
-      Array(9).fill('/fishing-trips/C34245202608171402')
+      ['as-is', 'c', 'b', 'b2', 'e', 'e2', 'f', 'f2', 'd'].map(
+        (key) => `/fishing-trips/C34245202608171402?layout=${key}`
+      )
     )
     expect(links.first().attr('target')).toBe('_blank')
+    expect((await agent.get(links.last().attr('href'))).statusCode).toBe(
+      statusCodes.ok
+    )
   })
 
   test('Should show trip details and status in two columns by default', async () => {

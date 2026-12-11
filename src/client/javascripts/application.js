@@ -11,6 +11,7 @@ import {
 import cookies from './cookies.js'
 import { initAutocompletes } from './autocomplete.js'
 import { initFilterPanels } from './filter-panel.js'
+import { initNotes } from './notes.js'
 
 cookies.init()
 
@@ -24,3 +25,4 @@ createAll(Tabs)
 
 initAutocompletes()
 initFilterPanels()
+initNotes()

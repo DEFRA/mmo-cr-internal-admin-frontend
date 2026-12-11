@@ -109,5 +109,6 @@ export function removeVesselSchema(vesselIds) {
 }
 
 export const noteSchema = Joi.object({
-  note: Joi.string().trim().allow('').max(2000).default('')
+  note: Joi.string().trim().allow('').max(2000).default(''),
+  correctionOf: Joi.number().integer().min(1).empty('').optional()
 })

@@ -115,6 +115,51 @@ describe('#fishingTripProfile', () => {
     expect(rows($, 'trip-history')[0]).toContain('Note added')
   })
 
+  test('Should let the author add a correction that links to their note', async () => {
+    await agent.post(`${AMENDED}/notes`, { note: 'Called the skipper.' })
+    const { headers } = await agent.post(`${AMENDED}/notes`, {
+      note: 'Called the owner, not the skipper.',
+      correctionOf: '4'
+    })
+    const $ = load((await agent.get(AMENDED)).result)
+    const correction = $('#note-5')
+
+    expect(headers.location).toBe(`${AMENDED}#notes`)
+    expect(clean(correction.text())).toContain('Correction to note 4')
+    expect(correction.find('a[href="#note-4"]')).toHaveLength(1)
+    expect(correction.find('[data-notes-correct]')).toHaveLength(0)
+    expect(
+      $('[data-notes-correct]')
+        .map((_i, el) => $(el).text())
+        .get()
+    ).toEqual(['Add correction'])
+    expect($('#note-4 [data-notes-correct]').attr('data-notes-correct')).toBe(
+      '4'
+    )
+  })
+
+  test('Should reject a correction to another author’s note or a correction', async () => {
+    await agent.post(`${AMENDED}/notes`, { note: 'Called the skipper.' })
+    await agent.post(`${AMENDED}/notes`, { note: 'Fixed.', correctionOf: '4' })
+    const statuses = await Promise.all(
+      ['1', '5', '9'].map(
+        async (correctionOf) =>
+          (
+            await agent.post(`${AMENDED}/notes`, {
+              note: 'Correction.',
+              correctionOf
+            })
+          ).statusCode
+      )
+    )
+
+    expect(statuses).toEqual([
+      statusCodes.forbidden,
+      statusCodes.badRequest,
+      statusCodes.badRequest
+    ])
+  })
+
   test('Should list every version with download links', async () => {
     const $ = load((await agent.get(`${AMENDED}/versions`)).result)
     const versions = rows($, 'trip-versions')

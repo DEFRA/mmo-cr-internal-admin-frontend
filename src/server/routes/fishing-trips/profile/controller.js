@@ -15,12 +15,17 @@ import {
   paginate
 } from '#/server/common/helpers/forms/pagination.js'
 import { listHref } from '#/server/common/helpers/search-state.js'
+import { ARCHIVED_LAYOUT_KEYS } from '#/server/routes/trip-layouts/controller.js'
 
 const querySchema = Joi.object({
   version: Joi.string()
     .pattern(/^(original|current|amendment-\d+)$/)
     .optional(),
-  'history-page': Joi.number().integer().min(1).default(1)
+  'history-page': Joi.number().integer().min(1).default(1),
+  // Archived layout links pass the prototype's layout key; the page is the same
+  layout: Joi.string()
+    .valid(...ARCHIVED_LAYOUT_KEYS)
+    .optional()
 })
 
 function versionNotice(trip, view) {
