@@ -5,7 +5,9 @@
 export function initNotes(root = document) {
   root.querySelectorAll('[data-module="app-notes"]').forEach((notes) => {
     const form = notes.querySelector('form')
-    if (!form) return
+    if (!form) {
+      return
+    }
 
     const input = form.querySelector('[data-notes-correction-input]')
     const context = form.querySelector('[data-notes-correction-context]')
