@@ -14,7 +14,7 @@ export const notesPostController = {
     const { values, errors } = validateForm(noteSchema, request.payload)
 
     if (!errors && values.note) {
-      addVesselNote(vessel, values.note, actor)
+      addVesselNote(vessel, values.note, actor, values.correctionOf)
       saveStore(request, store)
     }
 

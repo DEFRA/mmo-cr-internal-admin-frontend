@@ -1,5 +1,6 @@
 import { TRIP_STATUSES, VESSEL_STATUSES } from './constants.js'
 import { toCsv } from '../csv/csv.js'
+import { createNote } from '../notes/notes.js'
 
 const nowIso = () => new Date().toISOString()
 const contains = (value, term) =>
@@ -105,9 +106,11 @@ export function toIsoDate({ day, month, year } = {}) {
   return isValid ? date.toISOString().slice(0, 10) : null
 }
 
-export function addVesselNote(vessel, text, actor) {
+export function addVesselNote(vessel, text, actor, correctionOf) {
   const dateTime = nowIso()
-  vessel.notes.unshift({ author: actor.name, role: actor.role, dateTime, text })
+  vessel.notes.unshift(
+    createNote(vessel.notes, { text, correctionOf, dateTime }, actor)
+  )
   vessel.history.unshift({
     dateTime,
     action: 'Note added',

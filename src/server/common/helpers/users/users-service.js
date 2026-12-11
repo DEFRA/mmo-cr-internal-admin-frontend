@@ -1,4 +1,5 @@
 import { USER_STATUSES } from './constants.js'
+import { createNote } from '../notes/notes.js'
 
 const nowIso = () => new Date().toISOString()
 
@@ -183,12 +184,9 @@ export function removeVesselFromUser(store, user, vesselId, actor) {
   return user
 }
 
-export function addNote(user, text, actor) {
-  user.notes.unshift({
-    author: actor.name,
-    role: actor.role,
-    dateTime: nowIso(),
-    text
-  })
+export function addNote(user, text, actor, correctionOf) {
+  user.notes.unshift(
+    createNote(user.notes, { text, correctionOf, dateTime: nowIso() }, actor)
+  )
   return user
 }
