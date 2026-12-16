@@ -3,7 +3,12 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { config } from '#/config/config.js'
 
 const mocks = vi.hoisted(() => ({
-  createLogoutUrl: vi.fn()
+  createLogoutUrl: vi.fn(),
+  logger: { info: vi.fn(), error: vi.fn() }
+}))
+
+vi.mock('#/server/common/helpers/logging/logger.js', () => ({
+  createLogger: () => mocks.logger
 }))
 
 vi.mock('#/server/common/helpers/admin-auth/entra.js', () => ({
@@ -73,9 +78,11 @@ describe('sign out', () => {
 
     expect(response.location).toBe('/signed-out')
     expect(response.statusCode).toBe(303)
-    expect(request.logger.error).toHaveBeenCalledWith(
-      { event: 'entra_logout_url_failed' },
-      'Microsoft Entra sign-out could not be started'
+    expect(mocks.logger.error).toHaveBeenCalledWith(
+      '[AUTH][SIGN-OUT][LOGOUT-URL][FAILURE][{"errorName":"Error"}]'
+    )
+    expect(JSON.stringify(mocks.logger.error.mock.calls)).not.toContain(
+      'provider unavailable'
     )
   })
 

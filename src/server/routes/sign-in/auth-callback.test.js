@@ -8,7 +8,12 @@ import {
 
 const mocks = vi.hoisted(() => ({
   completeAuthorization: vi.fn(),
-  createAuthorizationUrl: vi.fn()
+  createAuthorizationUrl: vi.fn(),
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
+}))
+
+vi.mock('#/server/common/helpers/logging/logger.js', () => ({
+  createLogger: () => mocks.logger
 }))
 
 vi.mock('#/server/common/helpers/admin-auth/entra.js', () => ({
@@ -25,21 +30,20 @@ vi.mock('#/server/common/helpers/admin-auth/entra.js', () => ({
 const { authCallbackController, authStartController } =
   await import('./controller.js')
 
-function createRequest() {
+function createRequest(query = {}) {
   const session = new Map()
   return {
     url: { search: '' },
+    query,
     yar: {
       get: (key) => session.get(key),
       set: (key, value) => session.set(key, value),
       reset: vi.fn(() => session.clear())
-    },
-    logger: {
-      error: vi.fn(),
-      warn: vi.fn()
     }
   }
 }
+
+const loggedMessages = (level) => mocks.logger[level].mock.calls.map(([m]) => m)
 
 function createResponseHarness() {
   const h = {
@@ -64,6 +68,7 @@ describe('Entra authorization callback', () => {
   beforeEach(() => {
     config.set('authentication.mode', 'workforce')
     mocks.completeAuthorization.mockReset()
+    Object.values(mocks.logger).forEach((fn) => fn.mockReset())
   })
 
   test('creates an authenticated session and redirects to the safe return URL', async () => {
@@ -76,7 +81,7 @@ describe('Entra authorization callback', () => {
       },
       returnTo: '/users'
     })
-    const request = createRequest()
+    const request = createRequest({ code: 'one-time-code', state: 'state' })
     const h = createResponseHarness()
 
     const response = await authCallbackController.handler(request, h)
@@ -90,6 +95,45 @@ describe('Entra authorization callback', () => {
       roleKey: 'helpline'
     })
     expect(hasValidAdminSession(request)).toBe(true)
+    expect(loggedMessages('info')).toEqual([
+      '[AUTH][SIGN-IN][CALLBACK][RECEIVED][{"hasCode":true,"hasState":true}]',
+      expect.stringMatching(
+        /^\[AUTH\]\[SIGN-IN\]\[CALLBACK\]\[SUCCESS\]\[\{"userId":"entra-object-id","roleKeys":\["helpline"\],"durationMs":\d+\}\]$/
+      )
+    ])
+    expect(JSON.stringify(mocks.logger.info.mock.calls)).not.toContain(
+      'one-time-code'
+    )
+  })
+
+  test('logs the error Entra returns to the callback', async () => {
+    mocks.completeAuthorization.mockRejectedValue(
+      Object.assign(new Error('authorization response error'), {
+        error: 'invalid_request',
+        error_description:
+          "AADSTS50011: The redirect URI 'http://localhost' does not match"
+      })
+    )
+    const request = createRequest({
+      error: 'invalid_request',
+      error_description:
+        "AADSTS50011: The redirect URI 'http://localhost' does not match"
+    })
+
+    const response = await authCallbackController.handler(
+      request,
+      createResponseHarness()
+    )
+
+    expect(response.location).toBe('/sign-in?error=1')
+    expect(loggedMessages('warn')).toEqual([
+      '[AUTH][SIGN-IN][CALLBACK][RECEIVED][{"hasCode":false,"hasState":false,"oauthError":"invalid_request","aadstsCode":"AADSTS50011"}]'
+    ])
+    expect(loggedMessages('error')).toEqual([
+      expect.stringMatching(
+        /^\[AUTH\]\[SIGN-IN\]\[CALLBACK\]\[FAILURE\]\[\{"errorName":"Error","reason":"provider_or_protocol_error","oauthError":"invalid_request","aadstsCode":"AADSTS50011","durationMs":\d+\}\]$/
+      )
+    ])
   })
 
   test('redirects provider failures to sign-in without exposing error details', async () => {
@@ -102,15 +146,33 @@ describe('Entra authorization callback', () => {
     const response = await authCallbackController.handler(request, h)
 
     expect(response.location).toBe('/sign-in?error=1')
-    expect(request.logger.error).toHaveBeenCalledWith(
-      {
-        event: 'entra_callback_failed',
-        reason: 'provider_or_protocol_error'
-      },
-      'Microsoft Entra sign-in could not be completed'
-    )
-    expect(JSON.stringify(request.logger.error.mock.calls)).not.toContain(
+    expect(loggedMessages('error')).toEqual([
+      expect.stringContaining(
+        '[AUTH][SIGN-IN][CALLBACK][FAILURE][{"errorName":"Error","reason":"provider_or_protocol_error"'
+      )
+    ])
+    expect(JSON.stringify(mocks.logger.error.mock.calls)).not.toContain(
       'sensitive protocol response'
+    )
+  })
+
+  test('logs which token claim checks failed', async () => {
+    const { EntraAuthenticationError } =
+      await import('#/server/common/helpers/admin-auth/entra.js')
+    mocks.completeAuthorization.mockRejectedValue(
+      Object.assign(
+        new EntraAuthenticationError('invalid_identity_token_claims'),
+        { failedChecks: ['aud'] }
+      )
+    )
+
+    await authCallbackController.handler(
+      createRequest(),
+      createResponseHarness()
+    )
+
+    expect(loggedMessages('error')[0]).toContain(
+      '"reason":"invalid_identity_token_claims","failedChecks":["aud"]'
     )
   })
 
@@ -118,7 +180,9 @@ describe('Entra authorization callback', () => {
     const { EntraAuthenticationError } =
       await import('#/server/common/helpers/admin-auth/entra.js')
     mocks.completeAuthorization.mockRejectedValue(
-      new EntraAuthenticationError('missing_or_ambiguous_role')
+      Object.assign(new EntraAuthenticationError('unrecognised_role'), {
+        roleValues: ['Other.App.Role']
+      })
     )
     const request = createRequest()
     const h = createResponseHarness()
@@ -126,7 +190,11 @@ describe('Entra authorization callback', () => {
     const response = await authCallbackController.handler(request, h)
 
     expect(response.location).toBe('/access-denied')
-    expect(request.logger.warn).toHaveBeenCalledOnce()
+    expect(loggedMessages('warn')).toEqual([
+      expect.stringMatching(
+        /^\[AUTH\]\[SIGN-IN\]\[ROLES\]\[DENIED\]\[\{"reason":"unrecognised_role","roleValues":\["Other\.App\.Role"\],"durationMs":\d+\}\]$/
+      )
+    ])
     expect(getAdminUser(request)).toBeNull()
   })
 
@@ -143,9 +211,8 @@ describe('Entra authorization callback', () => {
 
     await authCallbackController.handler(request, createResponseHarness())
 
-    expect(request.logger.warn).toHaveBeenCalledWith(
-      { event: 'entra_roles_ignored', roleValues: ['Other.App.Role'] },
-      expect.any(String)
+    expect(loggedMessages('warn')).toContain(
+      '[AUTH][SIGN-IN][ROLES][IGNORED][{"roleValues":["Other.App.Role"]}]'
     )
   })
 
@@ -176,9 +243,10 @@ describe('Entra authorization callback', () => {
       'sign-in/index',
       expect.objectContaining({ failed: true })
     )
-    expect(request.logger.error).toHaveBeenCalledWith(
-      { event: 'entra_authorization_start_failed' },
-      expect.any(String)
-    )
+    expect(loggedMessages('error')).toEqual([
+      expect.stringMatching(
+        /^\[AUTH\]\[SIGN-IN\]\[START\]\[FAILURE\]\[\{"errorName":"Error","durationMs":\d+\}\]$/
+      )
+    ])
   })
 })

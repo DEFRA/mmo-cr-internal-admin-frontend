@@ -40,7 +40,8 @@ permissions on the server.
 - The registration must be a single-tenant workforce web application with
   exact environment-specific redirect and post-logout URIs, configured app
   roles, and staff assignments. App role values are listed in the README and
-  must match the role keys in the Admin permission policy.
+  must match a role key, or a mapped Entra app role value (`entraRoles`), in
+  the Admin permission policy.
 - Client secrets are never committed or placed in frontend code; use the CDP
   secret store and a rotation process.
 - Roles removed in Entra take effect when the user next authenticates unless

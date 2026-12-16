@@ -8,6 +8,7 @@ import {
 } from '#/server/common/helpers/admin-auth/permissions.js'
 import { rememberSearch } from '#/server/common/helpers/search-state.js'
 import { isSafeRedirect } from '#/server/common/helpers/is-safe-redirect.js'
+import { authLog } from '#/server/common/helpers/admin-auth/auth-log.js'
 
 const PUBLIC_PATHS = new Set([
   '/sign-in',
@@ -41,10 +42,17 @@ export const adminAuth = {
         const user = getAdminUser(request)
         if (!hasValidAdminSession(request)) {
           if (user) {
+            authLog('info', ['SESSION', 'EXPIRED'], {
+              path: request.path,
+              userId: user.userId
+            })
             request.yar.reset()
             return h.redirect('/sign-in?expired=1').takeover()
           }
 
+          authLog('info', ['SESSION', 'MISSING', 'REDIRECT'], {
+            path: request.path
+          })
           const returnTo = `${request.url.pathname}${request.url.search}`
           if (isSafeRedirect(returnTo)) {
             request.yar.set('authReturnTo', returnTo)
@@ -55,10 +63,12 @@ export const adminAuth = {
         const permissions = permissionsFor(user)
         const permission = requiredPermission(request.path)
         if (permission && !permissions[permission]) {
-          request.logger.warn(
-            { path: request.path, permission },
-            'Admin access denied by role policy'
-          )
+          authLog('warn', ['ACCESS', 'DENIED'], {
+            path: request.path,
+            permission,
+            userId: user.userId,
+            roleKeys: user.roleKeys
+          })
           return h.redirect('/access-denied').takeover()
         }
 

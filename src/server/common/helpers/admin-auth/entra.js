@@ -3,6 +3,7 @@ import { ProxyAgent, fetch as undiciFetch } from 'undici'
 
 import { config } from '#/config/config.js'
 import { roleForClaim } from './admin-user.js'
+import { authLog, durationSince, providerErrorDetails } from './auth-log.js'
 
 const TRANSACTION_KEY = 'entraAuthTransaction'
 const TRANSACTION_MAX_AGE_MS = 10 * 60 * 1000
@@ -65,6 +66,7 @@ async function clientConfiguration() {
     const authority = new URL(
       `https://login.microsoftonline.com/${tenantId}/v2.0`
     )
+    const startedAt = Date.now()
     clientConfigurationPromise = oidc
       .discovery(
         authority,
@@ -73,8 +75,22 @@ async function clientConfiguration() {
         oidc.ClientSecretPost(clientSecret),
         { [oidc.customFetch]: providerFetch, timeout: 10000 }
       )
+      .then((configuration) => {
+        authLog('info', ['ENTRA', 'DISCOVERY', 'SUCCESS'], {
+          tenantId,
+          proxy: Boolean(configuredProxyUri()),
+          durationMs: durationSince(startedAt)
+        })
+        return configuration
+      })
       .catch((error) => {
         clientConfigurationPromise = null
+        authLog('error', ['ENTRA', 'DISCOVERY', 'FAILURE'], {
+          tenantId,
+          proxy: Boolean(configuredProxyUri()),
+          ...providerErrorDetails(error),
+          durationMs: durationSince(startedAt)
+        })
         throw error
       })
   }
@@ -84,6 +100,35 @@ async function clientConfiguration() {
 
 export function assertAuthenticationConfiguration() {
   const mode = config.get('authentication.mode')
+  try {
+    validateAuthenticationConfiguration(mode)
+  } catch (error) {
+    // Validation messages name settings only; they never contain their values.
+    authLog('error', ['CONFIG', 'VALIDATE', 'FAILURE'], {
+      mode,
+      message: error.message
+    })
+    throw error
+  }
+
+  const { tenantId, clientId, redirectUri, postLogoutRedirectUri } =
+    entraSettings()
+  authLog(
+    'info',
+    ['CONFIG', 'VALIDATE', 'SUCCESS'],
+    mode === 'mock'
+      ? { mode }
+      : {
+          mode,
+          tenantId,
+          clientId,
+          redirectUri,
+          postLogoutRedirectUri: postLogoutRedirectUri?.trim() || null
+        }
+  )
+}
+
+function validateAuthenticationConfiguration(mode) {
   if (mode === 'mock') {
     const isLocal =
       config.get('isTest') ||
@@ -255,17 +300,21 @@ const sameText = (actual, expected) =>
 
 const stringClaim = (value) => (typeof value === 'string' ? value.trim() : '')
 
-function hasValidTokenClaims(claims, { tenantId, clientId }) {
+function failedTokenClaimChecks(claims, { tenantId, clientId }) {
   const nowSeconds = Math.floor(Date.now() / 1000)
-  const checks = [
-    sameText(claims.tid, tenantId),
-    sameText(claims.iss, `https://login.microsoftonline.com/${tenantId}/v2.0`),
-    [claims.aud].flat().includes(clientId),
-    Number.isSafeInteger(claims.exp) &&
+  const checks = {
+    tid: sameText(claims.tid, tenantId),
+    iss: sameText(
+      claims.iss,
+      `https://login.microsoftonline.com/${tenantId}/v2.0`
+    ),
+    aud: [claims.aud].flat().includes(clientId),
+    exp:
+      Number.isSafeInteger(claims.exp) &&
       claims.exp + CLOCK_SKEW_SECONDS >= nowSeconds,
-    typeof claims.oid === 'string' && GUID_PATTERN.test(claims.oid)
-  ]
-  return checks.every(Boolean)
+    oid: typeof claims.oid === 'string' && GUID_PATTERN.test(claims.oid)
+  }
+  return Object.keys(checks).filter((name) => !checks[name])
 }
 
 function assignedRoles(roles) {
@@ -289,8 +338,11 @@ function assignedRoles(roles) {
 }
 
 export function validateIdentityClaims(claims) {
-  if (!hasValidTokenClaims(claims, entraSettings())) {
-    throw new EntraAuthenticationError('invalid_identity_token_claims')
+  const failedChecks = failedTokenClaimChecks(claims, entraSettings())
+  if (failedChecks.length) {
+    const error = new EntraAuthenticationError('invalid_identity_token_claims')
+    error.failedChecks = failedChecks
+    throw error
   }
 
   const { roleKeys, ignoredRoleValues } = assignedRoles(

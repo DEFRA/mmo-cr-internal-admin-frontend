@@ -13,6 +13,13 @@ import {
 } from '#/server/common/helpers/admin-auth/entra.js'
 import { isSafeRedirect } from '#/server/common/helpers/is-safe-redirect.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+import {
+  aadstsCode,
+  authLog,
+  durationSince,
+  providerErrorDetails,
+  safeText
+} from '#/server/common/helpers/admin-auth/auth-log.js'
 
 const VIEW = 'sign-in/index'
 const ROLE_FAILURES = new Set([
@@ -33,13 +40,21 @@ function seeOther(h, location) {
   return noStore(h.redirect(location).code(statusCodes.seeOther))
 }
 
-function logIgnoredRoles(request, roleValues) {
+function logIgnoredRoles(roleValues) {
   if (roleValues?.length) {
-    request.logger.warn(
-      { event: 'entra_roles_ignored', roleValues },
-      'Ignored Entra app roles that do not match an Admin role'
-    )
+    authLog('warn', ['SIGN-IN', 'ROLES', 'IGNORED'], { roleValues })
   }
+}
+
+// Logs what Entra sent back without the authorization code or state values.
+function logCallbackReceived(query = {}) {
+  const oauthError = safeText(query.error)
+  authLog(query.error ? 'warn' : 'info', ['SIGN-IN', 'CALLBACK', 'RECEIVED'], {
+    hasCode: Boolean(query.code),
+    hasState: Boolean(query.state),
+    oauthError,
+    aadstsCode: aadstsCode(query.error_description)
+  })
 }
 
 const required = (message) =>
@@ -87,20 +102,26 @@ export const signInPostController = {
     }
 
     signIn(request)
+    authLog('info', ['SIGN-IN', 'MOCK', 'SUCCESS'])
     return h.redirect('/')
   }
 }
 
 export const authStartController = {
   async handler(request, h) {
+    const startedAt = Date.now()
     try {
       const url = await createAuthorizationUrl(request)
+      authLog('info', ['SIGN-IN', 'START', 'REDIRECT'], {
+        redirectUri: url.searchParams.get('redirect_uri'),
+        durationMs: durationSince(startedAt)
+      })
       return noStore(h.redirect(url.href))
-    } catch {
-      request.logger.error(
-        { event: 'entra_authorization_start_failed' },
-        'Unable to start Microsoft Entra sign-in'
-      )
+    } catch (error) {
+      authLog('error', ['SIGN-IN', 'START', 'FAILURE'], {
+        ...providerErrorDetails(error),
+        durationMs: durationSince(startedAt)
+      })
       return noStore(
         h
           .view(VIEW, { pageTitle: 'Sign in', mockMode: false, failed: true })
@@ -112,10 +133,17 @@ export const authStartController = {
 
 export const authCallbackController = {
   async handler(request, h) {
+    const startedAt = Date.now()
+    logCallbackReceived(request.query)
     try {
       const { account, returnTo } = await completeAuthorization(request)
-      logIgnoredRoles(request, account.ignoredRoleValues)
+      logIgnoredRoles(account.ignoredRoleValues)
       signIn(request, account)
+      authLog('info', ['SIGN-IN', 'CALLBACK', 'SUCCESS'], {
+        userId: account.userId,
+        roleKeys: account.roleKeys ?? [account.roleKey],
+        durationMs: durationSince(startedAt)
+      })
       return seeOther(h, isSafeRedirect(returnTo) ? returnTo : '/')
     } catch (error) {
       const reason =
@@ -124,21 +152,20 @@ export const authCallbackController = {
           : 'provider_or_protocol_error'
 
       if (ROLE_FAILURES.has(reason)) {
-        request.logger.warn(
-          {
-            event: 'entra_user_not_authorised',
-            reason,
-            roleValues: error.roleValues ?? []
-          },
-          'Authenticated user has no recognised Admin role'
-        )
+        authLog('warn', ['SIGN-IN', 'ROLES', 'DENIED'], {
+          reason,
+          roleValues: error.roleValues ?? [],
+          durationMs: durationSince(startedAt)
+        })
         return seeOther(h, '/access-denied')
       }
 
-      request.logger.error(
-        { event: 'entra_callback_failed', reason },
-        'Microsoft Entra sign-in could not be completed'
-      )
+      authLog('error', ['SIGN-IN', 'CALLBACK', 'FAILURE'], {
+        ...providerErrorDetails(error),
+        reason,
+        failedChecks: error.failedChecks,
+        durationMs: durationSince(startedAt)
+      })
       return seeOther(h, '/sign-in?error=1')
     }
   }

@@ -4,23 +4,38 @@ const SESSION_KEY = 'adminUser'
 const SESSION_CREATED_KEY = 'adminUserCreatedAt'
 const SESSION_EXPIRES_KEY = 'adminUserExpiresAt'
 
+// entraRoles are the app role values defined on the MMO-CRS-ADMIN-APP-AUTH
+// Entra app registration that grant each Admin role.
 export const ADMIN_ROLES = [
-  { key: 'service-manager', name: 'Service Manager', status: 'Available' },
+  {
+    key: 'service-manager',
+    name: 'Service Manager',
+    status: 'Available',
+    entraRoles: ['MMO-CRS-Service-Management', 'MMO-CRS-Support-Admin']
+  },
   {
     key: 'fishing-vessel-licensing',
     name: 'Fishing Vessel Licensing',
-    status: 'Available'
+    status: 'Available',
+    entraRoles: ['MMO-CRS-Vessel-Licence-Management', 'MMO-CRS-User-Management']
   },
-  { key: 'helpline', name: 'Helpline Team', status: 'Available' },
+  {
+    key: 'helpline',
+    name: 'Helpline Team',
+    status: 'Available',
+    entraRoles: ['MMO-CRS-Helpline-Team']
+  },
   {
     key: 'compliance',
     name: 'Compliance / Investigations',
-    status: 'Available'
+    status: 'Available',
+    entraRoles: ['MMO-CRS-Compliance-Team']
   },
   {
     key: 'other-operations',
     name: 'Other Operations Team',
-    status: 'Available'
+    status: 'Available',
+    entraRoles: ['MMO-CRS-Operations-Team']
   },
   { key: 'fdst', name: 'FDST', status: 'Available' },
   { key: 'full-ops', name: 'Full Ops', status: 'New' },
@@ -58,7 +73,10 @@ export function roleForClaim(value) {
     ADMIN_ROLES.find(
       (role) =>
         normalisedRoleName(role.key) === wanted ||
-        normalisedRoleName(role.name) === wanted
+        normalisedRoleName(role.name) === wanted ||
+        (role.entraRoles ?? []).some(
+          (entraRole) => normalisedRoleName(entraRole) === wanted
+        )
     ) ?? null
   )
 }
