@@ -12,12 +12,12 @@ vi.mock('#/server/common/helpers/admin-auth/entra.js', () => ({
 
 const { signOut } = await import('./index.js')
 
-function createRouteHandler() {
+function createRouteHandler(path = '/sign-out') {
   const routes = []
   signOut.plugin.register({
     route: (registeredRoutes) => routes.push(...registeredRoutes)
   })
-  return routes.find((route) => route.path === '/sign-out').handler
+  return routes.find((route) => route.path === path).handler
 }
 
 function createResponseHarness() {
@@ -77,5 +77,23 @@ describe('sign out', () => {
       { event: 'entra_logout_url_failed' },
       'Microsoft Entra sign-out could not be started'
     )
+  })
+
+  test('shows the signed-out page and a 403 access-denied page', () => {
+    const response = { code: vi.fn(() => response) }
+    const h = { view: vi.fn(() => response) }
+
+    createRouteHandler('/signed-out')({}, h)
+    createRouteHandler('/access-denied')({}, h)
+
+    expect(h.view).toHaveBeenNthCalledWith(1, 'sign-out/index', {
+      pageTitle: 'You have signed out'
+    })
+    expect(h.view).toHaveBeenNthCalledWith(
+      2,
+      'error/index',
+      expect.objectContaining({ heading: 'Access denied' })
+    )
+    expect(response.code).toHaveBeenCalledWith(403)
   })
 })

@@ -72,22 +72,37 @@ export function getAdminUser(request) {
   }
 }
 
+function sessionRoleKeys(user) {
+  if (Array.isArray(user?.roleKeys)) {
+    return user.roleKeys
+  }
+  const key = user?.roleKey ?? roleForKey(user?.role)?.key
+  return key ? [key] : []
+}
+
+function hasRecognisedRoles(user) {
+  const roleKeys = sessionRoleKeys(user)
+  return roleKeys.length > 0 && roleKeys.every((key) => roleForKey(key))
+}
+
+function isWithinSessionLifetime(createdAt, expiresAt, now) {
+  if (typeof createdAt !== 'number' || typeof expiresAt !== 'number') {
+    return false
+  }
+  return now < expiresAt && now - createdAt <= config.get('session.cache.ttl')
+}
+
 export function hasValidAdminSession(request, now = Date.now()) {
   try {
     const user = getAdminUser(request)
-    const roleKeys =
-      user?.roleKeys ??
-      [user?.roleKey ?? roleForKey(user?.role)?.key].filter(Boolean)
-    const createdAt = request?.yar?.get(SESSION_CREATED_KEY)
-    const expiresAt = request?.yar?.get(SESSION_EXPIRES_KEY)
-    return Boolean(
-      user &&
-      roleKeys.length > 0 &&
-      roleKeys.every((key) => roleForKey(key)) &&
-      typeof createdAt === 'number' &&
-      typeof expiresAt === 'number' &&
-      now < expiresAt &&
-      now - createdAt <= config.get('session.cache.ttl')
+    return (
+      Boolean(user) &&
+      hasRecognisedRoles(user) &&
+      isWithinSessionLifetime(
+        request.yar.get(SESSION_CREATED_KEY),
+        request.yar.get(SESSION_EXPIRES_KEY),
+        now
+      )
     )
   } catch {
     return false

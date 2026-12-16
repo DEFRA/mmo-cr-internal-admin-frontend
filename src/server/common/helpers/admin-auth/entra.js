@@ -11,11 +11,15 @@ const GUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const DEFAULT_SESSION_PASSWORD =
   'the-password-must-be-at-least-32-characters-long'
+const MIN_SESSION_PASSWORD_LENGTH = 32
+const MAX_LOGGED_ROLE_VALUES = 20
+const MAX_LOGGED_ROLE_VALUE_LENGTH = 64
+const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1'])
 export const CALLBACK_PATH = '/auth/openid/return'
 
-let clientConfigurationPromise
-let proxyAgent
-let proxyUri
+let clientConfigurationPromise = null
+let proxyAgent = null
+let proxyUri = null
 
 export class EntraAuthenticationError extends Error {
   constructor(reason) {
@@ -70,7 +74,7 @@ async function clientConfiguration() {
         { [oidc.customFetch]: providerFetch, timeout: 10000 }
       )
       .catch((error) => {
-        clientConfigurationPromise = undefined
+        clientConfigurationPromise = null
         throw error
       })
   }
@@ -135,7 +139,7 @@ export function assertAuthenticationConfiguration() {
 function assertSessionSecurity() {
   const sessionPassword = config.get('session.cookie.password')
   if (
-    sessionPassword.length < 32 ||
+    sessionPassword.length < MIN_SESSION_PASSWORD_LENGTH ||
     sessionPassword === DEFAULT_SESSION_PASSWORD
   ) {
     throw new Error(
@@ -148,27 +152,38 @@ function assertSessionSecurity() {
   }
 }
 
+function hasAllowedProtocol(url) {
+  if (url.protocol === 'https:') {
+    return true
+  }
+  return (
+    url.protocol === 'http:' &&
+    !config.get('isProduction') &&
+    LOCAL_HOSTNAMES.has(url.hostname)
+  )
+}
+
+function hasExtraUrlParts(url) {
+  return Boolean(url.username || url.password || url.search || url.hash)
+}
+
+function parseUrl(value) {
+  try {
+    return new URL(value)
+  } catch {
+    return null
+  }
+}
+
 function registeredUri(name, value, expectedPath) {
   const requirement = expectedPath ? ` ending in ${expectedPath}` : ''
-  let url
-  try {
-    url = new URL(value)
-  } catch {
+  const url = parseUrl(value)
+  if (!url) {
     throw new Error(`${name} must be an absolute URL${requirement}`)
   }
 
-  const allowHttpLocalhost =
-    !config.get('isProduction') &&
-    ['localhost', '127.0.0.1'].includes(url.hostname)
-  if (
-    (url.protocol !== 'https:' &&
-      !(allowHttpLocalhost && url.protocol === 'http:')) ||
-    url.username ||
-    url.password ||
-    url.search ||
-    url.hash ||
-    (expectedPath && url.pathname !== expectedPath)
-  ) {
+  const wrongPath = Boolean(expectedPath) && url.pathname !== expectedPath
+  if (!hasAllowedProtocol(url) || hasExtraUrlParts(url) || wrongPath) {
     throw new Error(`${name} must be a secure URL${requirement}`)
   }
 
@@ -203,22 +218,25 @@ export async function createAuthorizationUrl(request) {
   })
 }
 
+function isValidTransaction(transaction, now = Date.now()) {
+  if (!transaction || !Number.isSafeInteger(transaction.createdAt)) {
+    return false
+  }
+  const age = now - transaction.createdAt
+  return (
+    ['state', 'nonce', 'codeVerifier'].every(
+      (field) => typeof transaction[field] === 'string'
+    ) &&
+    age >= 0 &&
+    age <= TRANSACTION_MAX_AGE_MS
+  )
+}
+
 function consumeTransaction(request) {
   const transaction = request.yar.get(TRANSACTION_KEY)
   request.yar.clear(TRANSACTION_KEY)
-  const age = Number.isSafeInteger(transaction?.createdAt)
-    ? Date.now() - transaction.createdAt
-    : Number.NaN
 
-  if (
-    !transaction ||
-    typeof transaction.state !== 'string' ||
-    typeof transaction.nonce !== 'string' ||
-    typeof transaction.codeVerifier !== 'string' ||
-    !Number.isSafeInteger(transaction.createdAt) ||
-    age < 0 ||
-    age > TRANSACTION_MAX_AGE_MS
-  ) {
+  if (!isValidTransaction(transaction)) {
     throw new EntraAuthenticationError('invalid_or_expired_transaction')
   }
 
@@ -228,31 +246,29 @@ function consumeTransaction(request) {
 function roleValuesForLog(values) {
   return values
     .filter((value) => typeof value === 'string')
-    .slice(0, 20)
-    .map((value) => value.slice(0, 64))
+    .slice(0, MAX_LOGGED_ROLE_VALUES)
+    .map((value) => value.slice(0, MAX_LOGGED_ROLE_VALUE_LENGTH))
 }
 
-export function validateIdentityClaims(claims) {
-  const { tenantId, clientId } = entraSettings()
+const sameText = (actual, expected) =>
+  typeof actual === 'string' && actual.toLowerCase() === expected.toLowerCase()
+
+const stringClaim = (value) => (typeof value === 'string' ? value.trim() : '')
+
+function hasValidTokenClaims(claims, { tenantId, clientId }) {
   const nowSeconds = Math.floor(Date.now() / 1000)
-  const expectedIssuer = `https://login.microsoftonline.com/${tenantId}/v2.0`
-  const audience = [claims.aud].flat()
-  const roles = Array.isArray(claims.roles) ? claims.roles : []
+  const checks = [
+    sameText(claims.tid, tenantId),
+    sameText(claims.iss, `https://login.microsoftonline.com/${tenantId}/v2.0`),
+    [claims.aud].flat().includes(clientId),
+    Number.isSafeInteger(claims.exp) &&
+      claims.exp + CLOCK_SKEW_SECONDS >= nowSeconds,
+    typeof claims.oid === 'string' && GUID_PATTERN.test(claims.oid)
+  ]
+  return checks.every(Boolean)
+}
 
-  if (
-    typeof claims.tid !== 'string' ||
-    claims.tid.toLowerCase() !== tenantId.toLowerCase() ||
-    typeof claims.iss !== 'string' ||
-    claims.iss.toLowerCase() !== expectedIssuer.toLowerCase() ||
-    !audience.includes(clientId) ||
-    !Number.isSafeInteger(claims.exp) ||
-    claims.exp + CLOCK_SKEW_SECONDS < nowSeconds ||
-    typeof claims.oid !== 'string' ||
-    !GUID_PATTERN.test(claims.oid)
-  ) {
-    throw new EntraAuthenticationError('invalid_identity_token_claims')
-  }
-
+function assignedRoles(roles) {
   if (roles.length === 0) {
     throw new EntraAuthenticationError('missing_or_ambiguous_role')
   }
@@ -269,17 +285,24 @@ export function validateIdentityClaims(claims) {
     throw error
   }
 
-  const name = typeof claims.name === 'string' ? claims.name.trim() : ''
-  const preferredUsername =
-    typeof claims.preferred_username === 'string'
-      ? claims.preferred_username
-      : ''
-  const email = typeof claims.email === 'string' ? claims.email : ''
+  return { roleKeys, ignoredRoleValues }
+}
+
+export function validateIdentityClaims(claims) {
+  if (!hasValidTokenClaims(claims, entraSettings())) {
+    throw new EntraAuthenticationError('invalid_identity_token_claims')
+  }
+
+  const { roleKeys, ignoredRoleValues } = assignedRoles(
+    Array.isArray(claims.roles) ? claims.roles : []
+  )
+  const preferredUsername = stringClaim(claims.preferred_username)
+  const email = stringClaim(claims.email) || preferredUsername
 
   return {
     userId: claims.oid,
-    name: name || preferredUsername || 'Admin user',
-    email: email || preferredUsername,
+    name: stringClaim(claims.name) || preferredUsername || 'Admin user',
+    email,
     roleKeys,
     ignoredRoleValues,
     expiresAt: claims.exp * 1000
@@ -320,9 +343,9 @@ export async function createLogoutUrl() {
 }
 
 export async function closeEntraClient() {
-  clientConfigurationPromise = undefined
+  clientConfigurationPromise = null
   const currentAgent = proxyAgent
-  proxyAgent = undefined
-  proxyUri = undefined
+  proxyAgent = null
+  proxyUri = null
   await currentAgent?.close()
 }

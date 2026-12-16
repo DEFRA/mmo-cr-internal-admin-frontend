@@ -7,12 +7,13 @@ import {
 } from '#/server/common/helpers/admin-auth/admin-user.js'
 
 const mocks = vi.hoisted(() => ({
-  completeAuthorization: vi.fn()
+  completeAuthorization: vi.fn(),
+  createAuthorizationUrl: vi.fn()
 }))
 
 vi.mock('#/server/common/helpers/admin-auth/entra.js', () => ({
   completeAuthorization: mocks.completeAuthorization,
-  createAuthorizationUrl: vi.fn(),
+  createAuthorizationUrl: mocks.createAuthorizationUrl,
   EntraAuthenticationError: class EntraAuthenticationError extends Error {
     constructor(reason) {
       super(reason)
@@ -21,7 +22,8 @@ vi.mock('#/server/common/helpers/admin-auth/entra.js', () => ({
   }
 }))
 
-const { authCallbackController } = await import('./controller.js')
+const { authCallbackController, authStartController } =
+  await import('./controller.js')
 
 function createRequest() {
   const session = new Map()
@@ -126,5 +128,57 @@ describe('Entra authorization callback', () => {
     expect(response.location).toBe('/access-denied')
     expect(request.logger.warn).toHaveBeenCalledOnce()
     expect(getAdminUser(request)).toBeNull()
+  })
+
+  test('logs role values that match no Admin role', async () => {
+    mocks.completeAuthorization.mockResolvedValue({
+      account: {
+        userId: 'entra-object-id',
+        roleKeys: ['helpline'],
+        ignoredRoleValues: ['Other.App.Role']
+      },
+      returnTo: '/'
+    })
+    const request = createRequest()
+
+    await authCallbackController.handler(request, createResponseHarness())
+
+    expect(request.logger.warn).toHaveBeenCalledWith(
+      { event: 'entra_roles_ignored', roleValues: ['Other.App.Role'] },
+      expect.any(String)
+    )
+  })
+
+  test('shows sign-in as unavailable when Microsoft sign-in cannot start', async () => {
+    mocks.createAuthorizationUrl.mockRejectedValue(
+      new Error('discovery failed')
+    )
+    const request = createRequest()
+    const view = {
+      statusCode: 200,
+      headers: {},
+      code(statusCode) {
+        this.statusCode = statusCode
+        return this
+      },
+      header(name, value) {
+        this.headers[name] = value
+        return this
+      }
+    }
+    const h = { view: vi.fn(() => view) }
+
+    const response = await authStartController.handler(request, h)
+
+    expect(response.statusCode).toBe(503)
+    expect(response.headers['Cache-Control']).toBe('no-store')
+    expect(h.view).toHaveBeenCalledWith(
+      'sign-in/index',
+      expect.objectContaining({ failed: true })
+    )
+    expect(request.logger.error).toHaveBeenCalledWith(
+      { event: 'entra_authorization_start_failed' },
+      expect.any(String)
+    )
   })
 })

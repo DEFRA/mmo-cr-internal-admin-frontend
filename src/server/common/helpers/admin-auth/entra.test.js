@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { config } from '#/config/config.js'
 
@@ -25,6 +25,21 @@ vi.mock('openid-client', async (importOriginal) => ({
   buildEndSessionUrl: oidcMocks.buildEndSessionUrl
 }))
 
+const undiciMocks = vi.hoisted(() => ({
+  fetch: vi.fn(),
+  agents: []
+}))
+
+vi.mock('undici', () => ({
+  fetch: undiciMocks.fetch,
+  ProxyAgent: vi.fn(function ProxyAgent({ uri }) {
+    this.uri = uri
+    this.close = vi.fn()
+    undiciMocks.agents.push(this)
+  })
+}))
+
+import { customFetch } from 'openid-client'
 import {
   assertAuthenticationConfiguration,
   completeAuthorization,
@@ -51,6 +66,13 @@ const validClaims = () => ({
 })
 
 describe('Entra authentication', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+    config.set('httpProxy', null)
+    config.set('isTest', true)
+  })
+
   beforeEach(async () => {
     await closeEntraClient()
     Object.values(oidcMocks).forEach((mock) => mock.mockReset())
@@ -259,5 +281,135 @@ describe('Entra authentication', () => {
     expect(assertAuthenticationConfiguration).toThrow(
       'SESSION_COOKIE_SECURE must be enabled in production'
     )
+  })
+
+  describe('provider requests', () => {
+    const providerFetch = async () => {
+      await createLogoutUrl()
+      return oidcMocks.discovery.mock.calls[0][4][customFetch]
+    }
+
+    beforeEach(() => {
+      undiciMocks.fetch.mockReset()
+      undiciMocks.agents.length = 0
+      for (const name of [
+        'CDP_HTTPS_PROXY',
+        'HTTPS_PROXY',
+        'CDP_HTTP_PROXY',
+        'HTTP_PROXY'
+      ]) {
+        vi.stubEnv(name, '')
+      }
+      oidcMocks.buildEndSessionUrl.mockReturnValue(
+        new URL('https://login.microsoftonline.com/logout')
+      )
+    })
+
+    test('calls Entra directly when no proxy is configured', async () => {
+      const directFetch = vi.fn().mockResolvedValue('direct')
+      vi.stubGlobal('fetch', directFetch)
+
+      const result = await (await providerFetch())('https://entra.test', {})
+
+      expect(result).toBe('direct')
+      expect(undiciMocks.fetch).not.toHaveBeenCalled()
+    })
+
+    test('routes Entra requests through the configured proxy and reuses the agent', async () => {
+      config.set('httpProxy', 'http://proxy.test:3128')
+      undiciMocks.fetch.mockResolvedValue('proxied')
+      const fetchViaProvider = await providerFetch()
+
+      await fetchViaProvider('https://entra.test/one', { method: 'GET' })
+      await fetchViaProvider('https://entra.test/two', { method: 'GET' })
+      config.set('httpProxy', 'http://other-proxy.test:3128')
+      await fetchViaProvider('https://entra.test/three', { method: 'GET' })
+      await closeEntraClient()
+
+      expect(undiciMocks.agents.map((agent) => agent.uri)).toEqual([
+        'http://proxy.test:3128',
+        'http://other-proxy.test:3128'
+      ])
+      expect(undiciMocks.fetch).toHaveBeenCalledWith('https://entra.test/one', {
+        method: 'GET',
+        dispatcher: undiciMocks.agents[0]
+      })
+      expect(undiciMocks.agents[0].close).toHaveBeenCalled()
+      expect(undiciMocks.agents[1].close).toHaveBeenCalled()
+    })
+  })
+
+  test('retries metadata discovery after a failure', async () => {
+    oidcMocks.discovery
+      .mockRejectedValueOnce(new Error('Entra unavailable'))
+      .mockResolvedValueOnce({ issuer: 'workforce-tenant' })
+    oidcMocks.buildEndSessionUrl.mockReturnValue(
+      new URL('https://login.microsoftonline.com/logout')
+    )
+
+    await expect(createLogoutUrl()).rejects.toThrow('Entra unavailable')
+    await expect(createLogoutUrl()).resolves.toBeInstanceOf(URL)
+    expect(oidcMocks.discovery).toHaveBeenCalledTimes(2)
+  })
+
+  test('rejects a callback without an ID token', async () => {
+    oidcMocks.authorizationCodeGrant.mockResolvedValue({ claims: () => null })
+    const session = new Map([
+      [
+        'entraAuthTransaction',
+        {
+          state: 's',
+          nonce: 'n',
+          codeVerifier: 'v',
+          createdAt: Date.now()
+        }
+      ]
+    ])
+    const request = {
+      url: { search: '?code=c&state=s' },
+      yar: {
+        get: (key) => session.get(key),
+        clear: (key) => session.delete(key)
+      }
+    }
+
+    await expect(completeAuthorization(request)).rejects.toMatchObject({
+      reason: 'missing_identity_token'
+    })
+  })
+
+  test('only allows mock authentication locally or in tests', () => {
+    config.set('authentication.mode', 'mock')
+    expect(assertAuthenticationConfiguration).not.toThrow()
+
+    config.set('isTest', false)
+    vi.stubEnv('AWS_EMF_ENVIRONMENT', 'Dev')
+    vi.stubEnv('NODE_ENV', 'production')
+    expect(assertAuthenticationConfiguration).toThrow(
+      'Mock authentication is only permitted locally or in tests'
+    )
+  })
+
+  test.each([
+    ['authentication.entra.tenantId', 'ENTRA_TENANT_ID must be a GUID'],
+    ['authentication.entra.clientId', 'ENTRA_CLIENT_ID must be a GUID']
+  ])('rejects a malformed %s', (key, message) => {
+    config.set(key, 'not-a-guid')
+    expect(assertAuthenticationConfiguration).toThrow(message)
+  })
+
+  test.each([
+    ['not a url', 'ENTRA_REDIRECT_URI must be an absolute URL'],
+    [
+      'http://admin.example.test/auth/openid/return',
+      'ENTRA_REDIRECT_URI must be a secure URL'
+    ],
+    [
+      'https://admin.example.test/auth/openid/return?x=1',
+      'ENTRA_REDIRECT_URI must be a secure URL'
+    ]
+  ])('rejects the redirect URI %s', (value, message) => {
+    config.set('authentication.entra.redirectUri', value)
+    expect(assertAuthenticationConfiguration).toThrow(message)
   })
 })

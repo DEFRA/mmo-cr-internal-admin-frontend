@@ -12,9 +12,35 @@ import {
   EntraAuthenticationError
 } from '#/server/common/helpers/admin-auth/entra.js'
 import { isSafeRedirect } from '#/server/common/helpers/is-safe-redirect.js'
+import { statusCodes } from '#/server/common/constants/status-codes.js'
 
 const VIEW = 'sign-in/index'
+const ROLE_FAILURES = new Set([
+  'missing_or_ambiguous_role',
+  'unrecognised_role'
+])
 const isMockMode = () => config.get('authentication.mode') === 'mock'
+
+// Sign-in responses can carry one-time authorization codes in their URLs, so
+// they must not be cached or leaked through the Referer header.
+function noStore(response) {
+  return response
+    .header('Cache-Control', 'no-store')
+    .header('Referrer-Policy', 'no-referrer')
+}
+
+function seeOther(h, location) {
+  return noStore(h.redirect(location).code(statusCodes.seeOther))
+}
+
+function logIgnoredRoles(request, roleValues) {
+  if (roleValues?.length) {
+    request.logger.warn(
+      { event: 'entra_roles_ignored', roleValues },
+      'Ignored Entra app roles that do not match an Admin role'
+    )
+  }
+}
 
 const required = (message) =>
   Joi.string()
@@ -33,15 +59,14 @@ export const signInController = {
       return h.redirect('/')
     }
 
-    return h
-      .view(VIEW, {
+    return noStore(
+      h.view(VIEW, {
         pageTitle: 'Sign in',
         mockMode: isMockMode(),
         expired: request.query.expired === '1',
         failed: request.query.error === '1'
       })
-      .header('Cache-Control', 'no-store')
-      .header('Referrer-Policy', 'no-referrer')
+    )
   }
 }
 
@@ -70,24 +95,17 @@ export const authStartController = {
   async handler(request, h) {
     try {
       const url = await createAuthorizationUrl(request)
-      return h
-        .redirect(url.href)
-        .header('Cache-Control', 'no-store')
-        .header('Referrer-Policy', 'no-referrer')
+      return noStore(h.redirect(url.href))
     } catch {
       request.logger.error(
         { event: 'entra_authorization_start_failed' },
         'Unable to start Microsoft Entra sign-in'
       )
-      return h
-        .view(VIEW, {
-          pageTitle: 'Sign in',
-          mockMode: false,
-          failed: true
-        })
-        .code(503)
-        .header('Cache-Control', 'no-store')
-        .header('Referrer-Policy', 'no-referrer')
+      return noStore(
+        h
+          .view(VIEW, { pageTitle: 'Sign in', mockMode: false, failed: true })
+          .code(statusCodes.serviceUnavailable)
+      )
     }
   }
 }
@@ -96,31 +114,16 @@ export const authCallbackController = {
   async handler(request, h) {
     try {
       const { account, returnTo } = await completeAuthorization(request)
-      if (account.ignoredRoleValues?.length) {
-        request.logger.warn(
-          {
-            event: 'entra_roles_ignored',
-            roleValues: account.ignoredRoleValues
-          },
-          'Ignored Entra app roles that do not match an Admin role'
-        )
-      }
+      logIgnoredRoles(request, account.ignoredRoleValues)
       signIn(request, account)
-      return h
-        .redirect(isSafeRedirect(returnTo) ? returnTo : '/')
-        .code(303)
-        .header('Cache-Control', 'no-store')
-        .header('Referrer-Policy', 'no-referrer')
+      return seeOther(h, isSafeRedirect(returnTo) ? returnTo : '/')
     } catch (error) {
       const reason =
         error instanceof EntraAuthenticationError
           ? error.reason
           : 'provider_or_protocol_error'
 
-      if (
-        reason === 'missing_or_ambiguous_role' ||
-        reason === 'unrecognised_role'
-      ) {
+      if (ROLE_FAILURES.has(reason)) {
         request.logger.warn(
           {
             event: 'entra_user_not_authorised',
@@ -129,22 +132,14 @@ export const authCallbackController = {
           },
           'Authenticated user has no recognised Admin role'
         )
-        return h
-          .redirect('/access-denied')
-          .code(303)
-          .header('Cache-Control', 'no-store')
-          .header('Referrer-Policy', 'no-referrer')
+        return seeOther(h, '/access-denied')
       }
 
       request.logger.error(
         { event: 'entra_callback_failed', reason },
         'Microsoft Entra sign-in could not be completed'
       )
-      return h
-        .redirect('/sign-in?error=1')
-        .code(303)
-        .header('Cache-Control', 'no-store')
-        .header('Referrer-Policy', 'no-referrer')
+      return seeOther(h, '/sign-in?error=1')
     }
   }
 }

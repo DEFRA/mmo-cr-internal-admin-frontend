@@ -1,5 +1,6 @@
 import { load } from 'cheerio'
 
+import { config } from '#/config/config.js'
 import { createServer } from '#/server/server.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 import {
@@ -33,6 +34,22 @@ describe('#rolePermissions', () => {
 
   afterAll(async () => {
     await server.stop({ timeout: 0 })
+  })
+
+  test('Should only grant Full Ops catch changes once approved', () => {
+    const fullOps = { roleKeys: ['full-ops'] }
+    expect(permissionsFor(fullOps).amendCatch).toBe(false)
+
+    config.set('authentication.enableFullOpsCatchMutations', true)
+    try {
+      expect(permissionsFor(fullOps)).toMatchObject({
+        amendCatch: true,
+        createCatchRecords: true,
+        accessCatchRecording: true
+      })
+    } finally {
+      config.set('authentication.enableFullOpsCatchMutations', false)
+    }
   })
 
   test('Should combine permissions for multiple assigned app roles', () => {

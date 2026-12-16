@@ -52,6 +52,7 @@ const sections = [
 export const homeController = {
   handler(request, h) {
     const permissions = permissionsFor(getAdminUser(request))
+    const mockMode = config.get('authentication.mode') === 'mock'
     return h.view('home/index', {
       pageTitle: 'Web Administration Portal',
       sections: sections.filter((section) =>
@@ -59,9 +60,9 @@ export const homeController = {
           ? permissions.viewTrips
           : !section.permission || permissions[section.permission]
       ),
-      roles: config.get('authentication.mode') === 'mock' ? ADMIN_ROLES : [],
-      rolePreviewEnabled: config.get('authentication.mode') === 'mock',
-      mockMode: config.get('authentication.mode') === 'mock'
+      roles: mockMode ? ADMIN_ROLES : [],
+      rolePreviewEnabled: mockMode,
+      mockMode
     })
   }
 }

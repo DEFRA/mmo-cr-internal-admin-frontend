@@ -9,7 +9,7 @@ import {
 import { rememberSearch } from '#/server/common/helpers/search-state.js'
 import { isSafeRedirect } from '#/server/common/helpers/is-safe-redirect.js'
 
-const PUBLIC_PATHS = [
+const PUBLIC_PATHS = new Set([
   '/sign-in',
   '/auth/start',
   '/auth/openid/return',
@@ -19,12 +19,12 @@ const PUBLIC_PATHS = [
   '/health',
   '/cookies',
   '/favicon.ico'
-]
+])
 const PUBLIC_PREFIXES = ['/public/', '/cookies/']
 
 export function isPublicPath(path) {
   return (
-    PUBLIC_PATHS.includes(path) ||
+    PUBLIC_PATHS.has(path) ||
     PUBLIC_PREFIXES.some((prefix) => path.startsWith(prefix))
   )
 }
@@ -53,11 +53,6 @@ export const adminAuth = {
         }
 
         const permissions = permissionsFor(user)
-        if (!permissions.hasRole) {
-          request.yar.reset()
-          return h.redirect('/sign-in').takeover()
-        }
-
         const permission = requiredPermission(request.path)
         if (permission && !permissions[permission]) {
           request.logger.warn(
