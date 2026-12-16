@@ -1,12 +1,46 @@
 import Joi from 'joi'
+import { config } from '#/config/config.js'
 
 import { validateForm } from '#/server/common/helpers/forms/validation.js'
 import {
-  getAdminUser,
+  hasValidAdminSession,
   signIn
 } from '#/server/common/helpers/admin-auth/admin-user.js'
+import {
+  completeAuthorization,
+  createAuthorizationUrl,
+  EntraAuthenticationError
+} from '#/server/common/helpers/admin-auth/entra.js'
+import { isSafeRedirect } from '#/server/common/helpers/is-safe-redirect.js'
+import { statusCodes } from '#/server/common/constants/status-codes.js'
 
 const VIEW = 'sign-in/index'
+const ROLE_FAILURES = new Set([
+  'missing_or_ambiguous_role',
+  'unrecognised_role'
+])
+const isMockMode = () => config.get('authentication.mode') === 'mock'
+
+// Sign-in responses can carry one-time authorization codes in their URLs, so
+// they must not be cached or leaked through the Referer header.
+function noStore(response) {
+  return response
+    .header('Cache-Control', 'no-store')
+    .header('Referrer-Policy', 'no-referrer')
+}
+
+function seeOther(h, location) {
+  return noStore(h.redirect(location).code(statusCodes.seeOther))
+}
+
+function logIgnoredRoles(request, roleValues) {
+  if (roleValues?.length) {
+    request.logger.warn(
+      { event: 'entra_roles_ignored', roleValues },
+      'Ignored Entra app roles that do not match an Admin role'
+    )
+  }
+}
 
 const required = (message) =>
   Joi.string()
@@ -14,7 +48,6 @@ const required = (message) =>
     .required()
     .messages({ 'any.required': message, 'string.empty': message })
 
-// Mock sign-in: any non-empty email address and password are accepted (ADR 0001)
 const signInSchema = Joi.object({
   email: required('Enter your email address'),
   password: required('Enter your password')
@@ -22,11 +55,18 @@ const signInSchema = Joi.object({
 
 export const signInController = {
   handler(request, h) {
-    if (getAdminUser(request)) {
+    if (hasValidAdminSession(request)) {
       return h.redirect('/')
     }
 
-    return h.view(VIEW, { pageTitle: 'Sign in' })
+    return noStore(
+      h.view(VIEW, {
+        pageTitle: 'Sign in',
+        mockMode: isMockMode(),
+        expired: request.query.expired === '1',
+        failed: request.query.error === '1'
+      })
+    )
   }
 }
 
@@ -40,6 +80,7 @@ export const signInPostController = {
     if (errors) {
       return h.view(VIEW, {
         pageTitle: 'Sign in',
+        mockMode: true,
         values: { email: values.email },
         ...errors
       })
@@ -47,5 +88,58 @@ export const signInPostController = {
 
     signIn(request)
     return h.redirect('/')
+  }
+}
+
+export const authStartController = {
+  async handler(request, h) {
+    try {
+      const url = await createAuthorizationUrl(request)
+      return noStore(h.redirect(url.href))
+    } catch {
+      request.logger.error(
+        { event: 'entra_authorization_start_failed' },
+        'Unable to start Microsoft Entra sign-in'
+      )
+      return noStore(
+        h
+          .view(VIEW, { pageTitle: 'Sign in', mockMode: false, failed: true })
+          .code(statusCodes.serviceUnavailable)
+      )
+    }
+  }
+}
+
+export const authCallbackController = {
+  async handler(request, h) {
+    try {
+      const { account, returnTo } = await completeAuthorization(request)
+      logIgnoredRoles(request, account.ignoredRoleValues)
+      signIn(request, account)
+      return seeOther(h, isSafeRedirect(returnTo) ? returnTo : '/')
+    } catch (error) {
+      const reason =
+        error instanceof EntraAuthenticationError
+          ? error.reason
+          : 'provider_or_protocol_error'
+
+      if (ROLE_FAILURES.has(reason)) {
+        request.logger.warn(
+          {
+            event: 'entra_user_not_authorised',
+            reason,
+            roleValues: error.roleValues ?? []
+          },
+          'Authenticated user has no recognised Admin role'
+        )
+        return seeOther(h, '/access-denied')
+      }
+
+      request.logger.error(
+        { event: 'entra_callback_failed', reason },
+        'Microsoft Entra sign-in could not be completed'
+      )
+      return seeOther(h, '/sign-in?error=1')
+    }
   }
 }

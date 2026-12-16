@@ -1,26 +1,35 @@
-import { ADMIN_ROLES } from '#/server/common/helpers/admin-auth/admin-user.js'
+import {
+  ADMIN_ROLES,
+  getAdminUser
+} from '#/server/common/helpers/admin-auth/admin-user.js'
+import { permissionsFor } from '#/server/common/helpers/admin-auth/permissions.js'
 import { resetStore } from '#/server/common/helpers/admin-store/admin-store.js'
+import { config } from '#/config/config.js'
 
 const sections = [
   {
     text: 'Users',
     href: '/users',
+    permission: 'viewUsers',
     description: 'Search, view and create user accounts.'
   },
   {
     text: 'Vessels',
     href: '/vessels',
+    permission: 'viewVessels',
     description: 'Search vessels and manage their linked users.'
   },
   {
     text: 'Fishing trips',
     href: '/fishing-trips',
+    permission: 'showFishingTrips',
     description: 'Search and view submitted fishing trips.',
     isParagraph: true
   },
   {
     text: 'Trip breakdown',
     href: '/trip-breakdown',
+    permission: 'tripBreakdown',
     description: 'Review catch entries across trips by species.',
     isParagraph: true
   },
@@ -41,11 +50,19 @@ const sections = [
  * Portal home (back-office index).
  */
 export const homeController = {
-  handler(_request, h) {
+  handler(request, h) {
+    const permissions = permissionsFor(getAdminUser(request))
+    const mockMode = config.get('authentication.mode') === 'mock'
     return h.view('home/index', {
       pageTitle: 'Web Administration Portal',
-      sections,
-      roles: ADMIN_ROLES
+      sections: sections.filter((section) =>
+        section.isTripLayouts
+          ? permissions.viewTrips
+          : !section.permission || permissions[section.permission]
+      ),
+      roles: mockMode ? ADMIN_ROLES : [],
+      rolePreviewEnabled: mockMode,
+      mockMode
     })
   }
 }

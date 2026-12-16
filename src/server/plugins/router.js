@@ -28,11 +28,10 @@ export const router = {
       await server.register([cookies])
 
       // Application specific routes, add your own routes here
-      await server.register([
+      const applicationRoutes = [
         signIn,
         signOut,
         home,
-        rolePreview,
         users,
         vessels,
         fishingTrips,
@@ -41,7 +40,11 @@ export const router = {
         bannerMessage,
         tripLayouts,
         placeholder
-      ])
+      ]
+      if (config.get('authentication.mode') === 'mock') {
+        applicationRoutes.push(rolePreview)
+      }
+      await server.register(applicationRoutes)
 
       // Static assets
       if (!config.get('isProduction') && !config.get('isTest')) {

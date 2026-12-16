@@ -18,6 +18,10 @@ describe('isSafeRedirect', () => {
     expect(isSafeRedirect('//evil.example.com')).toBe(false)
   })
 
+  test('returns false for a backslash-normalized external URL', () => {
+    expect(isSafeRedirect('/\\evil.example.com')).toBe(false)
+  })
+
   test('returns false for null', () => {
     expect(isSafeRedirect(null)).toBe(false)
   })

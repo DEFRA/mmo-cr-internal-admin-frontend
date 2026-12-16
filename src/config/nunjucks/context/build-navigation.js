@@ -1,8 +1,13 @@
 const sections = [
-  { text: 'Users', href: '/users' },
-  { text: 'Vessels', href: '/vessels' },
+  { text: 'Users', href: '/users', permission: 'viewUsers' },
+  { text: 'Vessels', href: '/vessels', permission: 'viewVessels' },
   // Trip details layout testing pages sit under Fishing trips, as in the prototype
-  { text: 'Fishing trips', href: '/fishing-trips', also: ['/trip-layouts'] },
+  {
+    text: 'Fishing trips',
+    href: '/fishing-trips',
+    also: ['/trip-layouts'],
+    permission: 'showFishingTrips'
+  },
   {
     text: 'Trip breakdown',
     href: '/trip-breakdown',

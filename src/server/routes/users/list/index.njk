@@ -3,7 +3,7 @@
 {% block content %}
   <h1 class="govuk-heading-xl">Users</h1>
 
-  {% if permissions.manageUsers %}
+  {% if permissions.createUsers %}
   {{ govukButton({ text: "Create a new user", href: "/users/create" }) }}
   {% endif %}
 

@@ -1,7 +1,12 @@
 import { load } from 'cheerio'
 
+import { config } from '#/config/config.js'
 import { createServer } from '#/server/server.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+import {
+  linkRolesFor,
+  permissionsFor
+} from '#/server/common/helpers/admin-auth/permissions.js'
 import { createAgent } from '#/test-helpers/admin-agent.js'
 
 const navItems = ($) =>
@@ -31,6 +36,41 @@ describe('#rolePermissions', () => {
     await server.stop({ timeout: 0 })
   })
 
+  test('Should only grant Full Ops catch changes once approved', () => {
+    const fullOps = { roleKeys: ['full-ops'] }
+    expect(permissionsFor(fullOps).amendCatch).toBe(false)
+
+    config.set('authentication.enableFullOpsCatchMutations', true)
+    try {
+      expect(permissionsFor(fullOps)).toMatchObject({
+        amendCatch: true,
+        createCatchRecords: true,
+        accessCatchRecording: true
+      })
+    } finally {
+      config.set('authentication.enableFullOpsCatchMutations', false)
+    }
+  })
+
+  test('Should combine permissions for multiple assigned app roles', () => {
+    const fdstAndCompliance = {
+      roleKeys: ['fdst', 'compliance']
+    }
+    const fdstAndLicensing = {
+      roleKeys: ['fdst', 'fishing-vessel-licensing']
+    }
+
+    expect(permissionsFor(fdstAndCompliance)).toMatchObject({
+      hasRole: true,
+      exportData: true,
+      linkVessels: true,
+      skipperOnly: true
+    })
+    expect(linkRolesFor(fdstAndCompliance)).toEqual(['Skipper (Master)'])
+    expect(permissionsFor(fdstAndLicensing).skipperOnly).toBe(false)
+    expect(linkRolesFor(fdstAndLicensing)).toContain('Owner (Nominee)')
+  })
+
   test('Should show every section to a Service Manager', async () => {
     const $ = load((await agent.get('/users')).result)
 
@@ -44,16 +84,16 @@ describe('#rolePermissions', () => {
     ])
   })
 
-  test('Should hide and block sections a role cannot use', async () => {
+  test('Should hide prototype navigation marked TBC and deny direct access', async () => {
     await asRole('fishing-vessel-licensing')
     const $ = load((await agent.get('/users')).result)
     const blocked = await agent.get('/trip-breakdown')
     const auditLog = await agent.get('/audit-log')
 
-    expect(navItems($)).toEqual(['Users', 'Vessels', 'Fishing trips'])
+    expect(navItems($)).toEqual(['Users', 'Vessels'])
     expect(blocked.statusCode).toBe(statusCodes.found)
-    expect(blocked.headers.location).toBe('/users')
-    expect(auditLog.headers.location).toBe('/users')
+    expect(blocked.headers.location).toBe('/access-denied')
+    expect(auditLog.headers.location).toBe('/access-denied')
   })
 
   test('Should let Compliance export vessel data but not create users', async () => {
@@ -64,21 +104,30 @@ describe('#rolePermissions', () => {
 
     expect(users('a:contains("Create a new user")')).toHaveLength(0)
     expect(vessels('a:contains("Export vessel data")')).toHaveLength(1)
-    expect(create.headers.location).toBe('/users')
+    expect(create.headers.location).toBe('/access-denied')
   })
 
-  test('Should let Full Ops amend catch but not Compliance with Licensing', async () => {
+  test('Should allow Helpline to amend catch and deny unapproved Full Ops catch changes', async () => {
     const tripPath = '/fishing-trips/C34245202608171402'
 
+    await asRole('helpline')
+    const helpline = load((await agent.get(tripPath)).result)
     await asRole('full-ops')
     const fullOps = load((await agent.get(tripPath)).result)
     await asRole('compliance-with-licensing')
-    const cwl = load((await agent.get(tripPath)).result)
+    const complianceWithLicensing = load((await agent.get(tripPath)).result)
 
-    expect(fullOps('a:contains("Amend catch recording")')).toHaveLength(1)
-    expect(cwl('a:contains("Amend catch recording")')).toHaveLength(0)
-    expect(cwl('a:contains("Download PDF")').length).toBeGreaterThan(0)
-    expect(cwl('a:contains("View all history")')).toHaveLength(0)
+    expect(helpline('a:contains("Amend catch recording")')).toHaveLength(1)
+    expect(fullOps('a:contains("Amend catch recording")')).toHaveLength(0)
+    expect(
+      complianceWithLicensing('a:contains("Amend catch recording")')
+    ).toHaveLength(0)
+    expect(
+      complianceWithLicensing('a:contains("Download PDF")').length
+    ).toBeGreaterThan(0)
+    expect(
+      complianceWithLicensing('a:contains("View all history")')
+    ).toHaveLength(0)
   })
 
   test('Should limit FDST to skipper links', async () => {
@@ -134,7 +183,7 @@ describe('#rolePermissions', () => {
       const { headers } = await agent.post('/vessels/lady-jane/notes', {
         note: 'Blocked note'
       })
-      expect(headers.location).toBe('/users')
+      expect(headers.location).toBe('/access-denied')
     }
   )
 
@@ -142,6 +191,7 @@ describe('#rolePermissions', () => {
     await asRole('other-operations')
     const $ = load((await agent.get('/users')).result)
     const byEmail = load((await agent.get('/users?s=joe.bloggs@')).result)
+    const profile = load((await agent.get('/users/1234')).result)
 
     expect(
       $('[data-testid="users-table"] thead th')
@@ -156,6 +206,9 @@ describe('#rolePermissions', () => {
     ])
     expect($('main').text()).toContain('Search by name')
     expect($('main').text()).not.toContain('email or telephone')
+    expect(profile('dt:contains("Email address")')).toHaveLength(0)
+    expect(profile('dt:contains("Phone number")')).toHaveLength(0)
+    expect(profile('dt:contains("Postal address")')).toHaveLength(0)
     expect(byEmail('[data-testid="users-empty"]')).toHaveLength(1)
   })
 })

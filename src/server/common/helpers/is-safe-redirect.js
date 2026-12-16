@@ -10,10 +10,24 @@
 // - Starts with "/" (relative to the current origin)
 // - Does NOT start with "//" (protocol-relative URL, which would navigate
 //   to an external domain)
+// - Cannot be normalized by URL parsing into an external origin
 
 export function isSafeRedirect(url) {
-  if (!url || typeof url !== 'string') {
+  if (
+    !url ||
+    typeof url !== 'string' ||
+    !url.startsWith('/') ||
+    url.startsWith('//') ||
+    url.includes('\\')
+  ) {
     return false
   }
-  return url.startsWith('/') && !url.startsWith('//')
+
+  try {
+    return (
+      new URL(url, 'https://admin.invalid').origin === 'https://admin.invalid'
+    )
+  } catch {
+    return false
+  }
 }

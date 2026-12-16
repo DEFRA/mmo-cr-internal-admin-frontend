@@ -12,6 +12,10 @@ const oneWeekMs = 604800000
 const isProduction = process.env.NODE_ENV === 'production'
 const isTest = process.env.NODE_ENV === 'test'
 const isDevelopment = process.env.NODE_ENV === 'development'
+const isLocalAuthEnvironment =
+  isTest ||
+  process.env.AWS_EMF_ENVIRONMENT === 'Local' ||
+  process.env.NODE_ENV === undefined
 
 convict.addFormats(convictFormatWithValidator)
 
@@ -153,6 +157,58 @@ export const config = convict({
         format: Boolean,
         default: isProduction,
         env: 'SESSION_COOKIE_SECURE'
+      }
+    }
+  },
+  authentication: {
+    mode: {
+      doc: 'Authentication mode; mock is permitted only for local development and tests',
+      format: ['workforce', 'mock'],
+      default: isLocalAuthEnvironment ? 'mock' : 'workforce',
+      env: 'ADMIN_AUTH_MODE'
+    },
+    enableFullOpsCatchMutations: {
+      doc: 'Enable Full Ops catch-record mutations only after business approval',
+      format: Boolean,
+      default: false,
+      env: 'ENABLE_FULL_OPS_CATCH_MUTATIONS'
+    },
+    entra: {
+      tenantId: {
+        doc: 'Microsoft Entra workforce tenant (directory) ID; tokens from any other tenant are rejected',
+        format: String,
+        nullable: true,
+        default: null,
+        env: 'ENTRA_TENANT_ID'
+      },
+      clientId: {
+        doc: 'Microsoft Entra Admin web application client ID',
+        format: String,
+        nullable: true,
+        default: null,
+        env: 'ENTRA_CLIENT_ID'
+      },
+      clientSecret: {
+        doc: 'Microsoft Entra confidential web application client secret',
+        format: String,
+        nullable: true,
+        default: null,
+        env: 'ENTRA_CLIENT_SECRET',
+        sensitive: true
+      },
+      redirectUri: {
+        doc: 'Registered OIDC callback URI',
+        format: String,
+        nullable: true,
+        default: null,
+        env: 'ENTRA_REDIRECT_URI'
+      },
+      postLogoutRedirectUri: {
+        doc: 'Optional registered OIDC post-logout URI; omitted from Entra sign-out when unset',
+        format: String,
+        nullable: true,
+        default: null,
+        env: 'ENTRA_POST_LOGOUT_REDIRECT_URI'
       }
     }
   },
