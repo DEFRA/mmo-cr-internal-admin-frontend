@@ -171,6 +171,29 @@ describe('Entra authentication', () => {
     }
   )
 
+  test.each([
+    ['MMO-CRS-Service-Management', 'service-manager'],
+    ['MMO-CRS-Support-Admin', 'service-manager'],
+    ['MMO-CRS-Vessel-Licence-Management', 'fishing-vessel-licensing'],
+    ['MMO-CRS-User-Management', 'fishing-vessel-licensing'],
+    ['MMO-CRS-Helpline-Team', 'helpline'],
+    ['MMO-CRS-Compliance-Team', 'compliance'],
+    ['MMO-CRS-Operations-Team', 'other-operations']
+  ])('maps the Entra app role %s to %s', (value, roleKey) => {
+    expect(
+      validateIdentityClaims({ ...validClaims(), roles: [value] }).roleKeys
+    ).toEqual([roleKey])
+  })
+
+  test('combines Entra app roles that grant the same Admin role', () => {
+    expect(
+      validateIdentityClaims({
+        ...validClaims(),
+        roles: ['MMO-CRS-Service-Management', 'MMO-CRS-Support-Admin']
+      }).roleKeys
+    ).toEqual(['service-manager'])
+  })
+
   test('ignores unrecognised role values when a recognised role is present', () => {
     const account = validateIdentityClaims({
       ...validClaims(),
@@ -198,6 +221,16 @@ describe('Entra authentication', () => {
     expect(() =>
       validateIdentityClaims({ ...validClaims(), ...overrides })
     ).toThrowError(expect.objectContaining({ reason }))
+  })
+
+  test('names the token claim checks that failed', () => {
+    expect(() =>
+      validateIdentityClaims({
+        ...validClaims(),
+        aud: 'wrong-client-id',
+        oid: 'not-an-object-id'
+      })
+    ).toThrowError(expect.objectContaining({ failedChecks: ['aud', 'oid'] }))
   })
 
   test('rejects a callback with an expired authorization transaction', async () => {

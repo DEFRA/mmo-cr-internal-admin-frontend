@@ -1,5 +1,10 @@
 import { config } from '#/config/config.js'
 import { createLogoutUrl } from '#/server/common/helpers/admin-auth/entra.js'
+import { getAdminUser } from '#/server/common/helpers/admin-auth/admin-user.js'
+import {
+  authLog,
+  providerErrorDetails
+} from '#/server/common/helpers/admin-auth/auth-log.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 
 const SIGNED_OUT_PATH = '/signed-out'
@@ -13,20 +18,26 @@ export const signOut = {
           method: 'POST',
           path: '/sign-out',
           async handler(request, h) {
+            const userId = getAdminUser(request)?.userId ?? null
             request.yar.reset()
 
             if (config.get('authentication.mode') === 'mock') {
+              authLog('info', ['SIGN-OUT', 'SUCCESS'], { mode: 'mock', userId })
               return h.redirect(SIGNED_OUT_PATH).code(statusCodes.seeOther)
             }
 
             try {
               const url = await createLogoutUrl()
+              authLog('info', ['SIGN-OUT', 'SUCCESS'], {
+                mode: 'workforce',
+                userId
+              })
               return h.redirect(url.href).code(statusCodes.seeOther)
-            } catch {
-              request.logger.error(
-                { event: 'entra_logout_url_failed' },
-                'Microsoft Entra sign-out could not be started'
-              )
+            } catch (error) {
+              authLog('error', ['SIGN-OUT', 'LOGOUT-URL', 'FAILURE'], {
+                userId,
+                ...providerErrorDetails(error)
+              })
               return h.redirect(SIGNED_OUT_PATH).code(statusCodes.seeOther)
             }
           }

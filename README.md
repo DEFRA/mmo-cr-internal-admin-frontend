@@ -155,6 +155,24 @@ that group. The token's role **Value** is matched to an Admin role ignoring case
 separators, so `ServiceManager`, `Service.Manager` and `service-manager` all mean
 Service Manager. Role values that match no Admin role are ignored and logged
 (`entra_roles_ignored`), and users with no matching role are denied access.
+Assigning a user to the app with **Default Access** issues no role, so the user is
+denied access.
+
+The `MMO-CRS-ADMIN-APP-AUTH` registration defines these app roles, each assigned
+to the matching `AG-Azure-MMO-CRS-*` group:
+
+| Entra app role value                | Admin role                  |
+| ----------------------------------- | --------------------------- |
+| `MMO-CRS-Service-Management`        | Service Manager             |
+| `MMO-CRS-Support-Admin`             | Service Manager             |
+| `MMO-CRS-Vessel-Licence-Management` | Fishing Vessel Licensing    |
+| `MMO-CRS-User-Management`           | Fishing Vessel Licensing    |
+| `MMO-CRS-Helpline-Team`             | Helpline Team               |
+| `MMO-CRS-Compliance-Team`           | Compliance / Investigations |
+| `MMO-CRS-Operations-Team`           | Other Operations Team       |
+
+FDST, Full Ops and Compliance with Licensing have no Entra app role yet. The
+Admin role keys below are also accepted as role values:
 
 | Accepted role value         | Admin role                  |
 | --------------------------- | --------------------------- |
