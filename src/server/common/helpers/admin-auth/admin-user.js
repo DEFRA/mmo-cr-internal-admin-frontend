@@ -1,4 +1,8 @@
+import { config } from '#/config/config.js'
+
 const SESSION_KEY = 'adminUser'
+const SESSION_CREATED_KEY = 'adminUserCreatedAt'
+const SESSION_EXPIRES_KEY = 'adminUserExpiresAt'
 
 export const ADMIN_ROLES = [
   { key: 'service-manager', name: 'Service Manager', status: 'Available' },
@@ -27,12 +31,37 @@ export const ADMIN_ROLES = [
   }
 ]
 
-// Mock identity used until a real identity provider is integrated (ADR 0001)
+// Mock identity is available only in local development and tests (ADR 0002).
 export const MOCK_ADMIN_USER = Object.freeze({
   name: 'Sam Smith',
   email: 'preview@example.test',
-  role: 'Service Manager'
+  role: 'Service Manager',
+  roleKey: 'service-manager',
+  userId: 'mock-admin-user'
 })
+
+export function roleForKey(key) {
+  return ADMIN_ROLES.find((role) => role.key === key) ?? null
+}
+
+const normalisedRoleName = (value) =>
+  value.toLowerCase().replace(/[^a-z0-9]/g, '')
+
+// App role values cannot contain spaces, so accept the key or display name
+// regardless of case and separators (ServiceManager, Service.Manager, service-manager).
+export function roleForClaim(value) {
+  if (typeof value !== 'string') {
+    return null
+  }
+  const wanted = normalisedRoleName(value)
+  return (
+    ADMIN_ROLES.find(
+      (role) =>
+        normalisedRoleName(role.key) === wanted ||
+        normalisedRoleName(role.name) === wanted
+    ) ?? null
+  )
+}
 
 export function getAdminUser(request) {
   try {
@@ -43,13 +72,58 @@ export function getAdminUser(request) {
   }
 }
 
-export function signIn(request) {
-  request.yar.set(SESSION_KEY, { ...MOCK_ADMIN_USER })
+export function hasValidAdminSession(request, now = Date.now()) {
+  try {
+    const user = getAdminUser(request)
+    const roleKeys =
+      user?.roleKeys ??
+      [user?.roleKey ?? roleForKey(user?.role)?.key].filter(Boolean)
+    const createdAt = request?.yar?.get(SESSION_CREATED_KEY)
+    const expiresAt = request?.yar?.get(SESSION_EXPIRES_KEY)
+    return Boolean(
+      user &&
+      roleKeys.length > 0 &&
+      roleKeys.every((key) => roleForKey(key)) &&
+      typeof createdAt === 'number' &&
+      typeof expiresAt === 'number' &&
+      now < expiresAt &&
+      now - createdAt <= config.get('session.cache.ttl')
+    )
+  } catch {
+    return false
+  }
+}
+
+export function signIn(request, account = MOCK_ADMIN_USER) {
+  const roleKeys = account.roleKeys ?? [account.roleKey]
+  const roles = roleKeys.map(roleForKey)
+  if (!roles.length || roles.some((role) => !role)) {
+    throw new Error('Cannot create an admin session without a recognised role')
+  }
+
+  const now = Date.now()
+  request.yar.reset()
+  request.yar.set(SESSION_KEY, {
+    userId: account.userId,
+    name: account.name,
+    email: account.email,
+    role: roles.map((role) => role.name).join(', '),
+    roleKey: roles.length === 1 ? roles[0].key : undefined,
+    roleKeys: roles.map((role) => role.key)
+  })
+  request.yar.set(SESSION_CREATED_KEY, now)
+  request.yar.set(SESSION_EXPIRES_KEY, now + config.get('session.cache.ttl'))
 }
 
 export function setAdminRole(request, roleName) {
+  const role = ADMIN_ROLES.find((item) => item.name === roleName)
   const user = getAdminUser(request)
-  if (user) {
-    request.yar.set(SESSION_KEY, { ...user, role: roleName })
+  if (user && role) {
+    request.yar.set(SESSION_KEY, {
+      ...user,
+      role: role.name,
+      roleKey: role.key,
+      roleKeys: [role.key]
+    })
   }
 }

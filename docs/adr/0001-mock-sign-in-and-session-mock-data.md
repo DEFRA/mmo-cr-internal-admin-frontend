@@ -1,6 +1,6 @@
 # 0001. Mock sign-in and session-scoped mock data for the admin UI walkthrough
 
-- Status: Accepted (frontend walkthrough only)
+- Status: Superseded for authentication and authorization by ADR 0002; mock sign-in remains local/test only
 - Date: 2026-11-16
 
 ## Context

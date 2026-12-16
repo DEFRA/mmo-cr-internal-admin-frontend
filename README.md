@@ -11,6 +11,7 @@ Core delivery platform Node.js Frontend Template.
 - [Server-side Caching](#server-side-caching)
 - [Redis](#redis)
 - [Web Administration Portal UI (walkthrough)](#web-administration-portal-ui-walkthrough)
+- [Microsoft Entra ID authentication](#microsoft-entra-id-authentication)
 - [Local Development](#local-development)
   - [Setup](#setup)
   - [Development](#development)
@@ -76,11 +77,12 @@ No additional proxy configuration is required in the service.
 
 The admin UI is being built section by section from
 [the implementation brief](design/plans/admin-ui-implementation-brief.md) and the
-screenshots in [`design/admin-screens/`](design/admin-screens/). It uses mock data
-and a mock sign-in ([ADR 0001](docs/adr/0001-mock-sign-in-and-session-mock-data.md)).
+screenshots in [`design/admin-screens/`](design/admin-screens/). It uses mock data.
 
-- Start the app (`npm run dev`) and sign in at `/sign-in` with any email address and
-  password. Use `PORT=3001 npm run dev` if port 3000 is already in use.
+- Local development and automated tests use mock sign-in by default. In local
+  development, use `/role-preview/{role-key}` to preview the roles listed in the
+  RBAC section below.
+- Use `PORT=3001 npm run dev` if port 3000 is already in use.
 - Implemented: sign in and out, portal home, the **Users** section (list with
   search, filters and pagination, create, confirmation, profile tabs, amend,
   deactivate, add or remove a vessel, notes), the **Vessels** section (list with
@@ -97,10 +99,9 @@ and a mock sign-in ([ADR 0001](docs/adr/0001-mock-sign-in-and-session-mock-data.
   Trip details pages use **Option 2 (two-column information)**, chosen after user
   research: trip details and record status side by side, with "Amend catch
   recording" at the top right for roles that can amend catch.
-- Role-based access follows the prototype
+- Role-based access is enforced by the server policy
   (`src/server/common/helpers/admin-auth/permissions.js`): navigation, actions and
-  pages are limited by role, and blocked pages redirect to Users. Switch roles with
-  `/role-preview/{role-key}` (for example `/role-preview/full-ops`).
+  pages are limited by assigned Entra app roles. Blocked pages show Access denied.
 - List pages remember their search, filters and page, so "Back to ..." links from
   a user, vessel or trip return to the same results.
 - Deactivated users can be reactivated from their profile (their previous status is
@@ -109,6 +110,72 @@ and a mock sign-in ([ADR 0001](docs/adr/0001-mock-sign-in-and-session-mock-data.
   available yet" page: they have no destination in the prototype yet.
 - Seed data: `src/server/common/mock-data/admin/`. Changes are kept in your session.
   Select **Clear data** in the portal home footer to reset them.
+
+## Microsoft Entra ID authentication
+
+Deployed environments sign staff in with **Microsoft Entra ID** in the Defra
+workforce tenant ([ADR 0002](docs/adr/0002-entra-workforce-authentication-and-rbac.md)).
+Selecting **Sign in with Microsoft** redirects to the Microsoft sign-in page; after
+signing in (including any MFA) the user is returned to the Admin app. The Admin app
+never sees the user's password. The Admin app registration is separate from the
+External web application's.
+
+| Variable                         | Purpose                                                         |
+| -------------------------------- | --------------------------------------------------------------- |
+| `ADMIN_AUTH_MODE`                | `workforce` (default when deployed); `mock` is local/test only  |
+| `ENTRA_TENANT_ID`                | Workforce tenant (directory) ID                                 |
+| `ENTRA_CLIENT_ID`                | Application (client) ID of the Admin app registration           |
+| `ENTRA_CLIENT_SECRET`            | Client secret value, supplied from the platform secret store    |
+| `ENTRA_REDIRECT_URI`             | Registered callback URL ending in `/auth/openid/return`         |
+| `ENTRA_POST_LOGOUT_REDIRECT_URI` | Optional same-origin URL Entra returns to after sign-out        |
+| `SESSION_COOKIE_PASSWORD`        | Unique secret of at least 32 characters for Yar session cookies |
+| `SESSION_COOKIE_SECURE`          | Must be `true` in Production; defaults to Secure in production  |
+
+The registered callback URLs are:
+
+```text
+https://mmo-cr-internal-admin-frontend.dev.cdp-int.defra.cloud/auth/openid/return
+https://mmo-cr-internal-admin-frontend.test.cdp-int.defra.cloud/auth/openid/return
+https://mmo-cr-internal-admin-frontend.perf-test.cdp-int.defra.cloud/auth/openid/return
+https://mmo-cr-internal-admin-frontend.ext-test.cdp-int.defra.cloud/auth/openid/return
+```
+
+To sign in with Entra locally, `http://localhost:3000/auth/openid/return` must
+also be registered. No logout URI is registered: when
+`ENTRA_POST_LOGOUT_REDIRECT_URI` is unset, Entra shows its own signed-out page.
+Configure the app registration as a single-tenant **Web** application, add the
+callback URLs under its Web platform, and create a client secret. Do not enable
+implicit or hybrid token grants. The service uses OIDC Authorization Code flow
+with PKCE and does not require Microsoft Graph permissions for the current
+identity and role claims. Store the client secret and session password in the
+CDP secret store; never commit them or expose them to frontend code.
+
+Each app role is assigned to an AD group, so staff get a role by being added to
+that group. The token's role **Value** is matched to an Admin role ignoring case and
+separators, so `ServiceManager`, `Service.Manager` and `service-manager` all mean
+Service Manager. Role values that match no Admin role are ignored and logged
+(`entra_roles_ignored`), and users with no matching role are denied access.
+
+| Accepted role value         | Admin role                  |
+| --------------------------- | --------------------------- |
+| `service-manager`           | Service Manager             |
+| `fishing-vessel-licensing`  | Fishing Vessel Licensing    |
+| `helpline`                  | Helpline Team               |
+| `compliance`                | Compliance / Investigations |
+| `other-operations`          | Other Operations Team       |
+| `fdst`                      | FDST                        |
+| `full-ops`                  | Full Ops                    |
+| `compliance-with-licensing` | Compliance with Licensing   |
+
+The app validates Entra's signed ID token and tenant, audience, issuer, expiry,
+state, nonce and PKCE before accepting its role claim. If more than one recognized app role is assigned, the
+server combines those roles' permissions. Route-level checks protect direct URL
+and mutation requests as well as navigation. The initial permissions, including
+unresolved/TBC items, are maintained in
+[`permissions.js`](src/server/common/helpers/admin-auth/permissions.js) and
+documented in [ADR 0002](docs/adr/0002-entra-workforce-authentication-and-rbac.md).
+Full Ops catch-record mutations remain disabled until explicitly approved with
+`ENABLE_FULL_OPS_CATCH_MUTATIONS=true`.
 
 ## Local Development
 

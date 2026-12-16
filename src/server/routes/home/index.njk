@@ -49,6 +49,7 @@
     </tbody>
   </table>
 
+  {% if rolePreviewEnabled %}
   <h2 class="govuk-heading-l">Role-based access</h2>
   <table class="govuk-table" data-testid="portal-roles">
     <caption class="govuk-table__caption govuk-table__caption--m">Web admin staff</caption>
@@ -71,10 +72,12 @@
       {% endfor %}
     </tbody>
   </table>
+  {% endif %}
 {% endblock %}
 
 {% block footer %}
   <footer class="govuk-template__footer">
+    {% if mockMode %}
     {{ govukFooter({
       classes: "app-footer--text-links",
       meta: {
@@ -84,5 +87,8 @@
         ]
       }
     }) }}
+    {% else %}
+    {{ govukFooter({ classes: "app-footer--text-links" }) }}
+    {% endif %}
   </footer>
 {% endblock %}

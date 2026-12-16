@@ -8,35 +8,42 @@
       {% endif %}
 
       <h1 class="govuk-heading-xl">Sign in</h1>
-      <p class="govuk-body">Use a test email address and password for this prototype. Do not use your real sign-in details.</p>
+      {% if expired %}
+        <p class="govuk-body" role="status">Your session has expired. Sign in again to continue.</p>
+      {% elif failed %}
+        <p class="govuk-error-message">We could not sign you in. Please try again.</p>
+      {% endif %}
 
-      <form method="post" action="/sign-in" novalidate>
-        <input type="hidden" name="crumb" value="{{ crumb }}">
-
-        {{ govukInput({
-          id: "email",
-          name: "email",
-          type: "email",
-          autocomplete: "email",
-          spellcheck: false,
-          classes: "govuk-!-width-two-thirds",
-          label: { text: "Email address", classes: "govuk-label--s" },
-          value: values.email,
-          errorMessage: { text: fieldErrors.email } if fieldErrors.email
-        }) }}
-
-        {{ govukInput({
-          id: "password",
-          name: "password",
-          type: "password",
-          autocomplete: "current-password",
-          classes: "govuk-!-width-two-thirds",
-          label: { text: "Password", classes: "govuk-label--s" },
-          errorMessage: { text: fieldErrors.password } if fieldErrors.password
-        }) }}
-
-        {{ govukButton({ text: "Sign in", preventDoubleClick: true }) }}
-      </form>
+      {% if mockMode %}
+        <p class="govuk-body">Use a test email address and password for this local prototype only.</p>
+        <form method="post" action="/sign-in" novalidate>
+          <input type="hidden" name="crumb" value="{{ crumb }}">
+          {{ govukInput({
+            id: "email",
+            name: "email",
+            type: "email",
+            autocomplete: "email",
+            spellcheck: false,
+            classes: "govuk-!-width-two-thirds",
+            label: { text: "Email address", classes: "govuk-label--s" },
+            value: values.email,
+            errorMessage: { text: fieldErrors.email } if fieldErrors.email
+          }) }}
+          {{ govukInput({
+            id: "password",
+            name: "password",
+            type: "password",
+            autocomplete: "current-password",
+            classes: "govuk-!-width-two-thirds",
+            label: { text: "Password", classes: "govuk-label--s" },
+            errorMessage: { text: fieldErrors.password } if fieldErrors.password
+          }) }}
+          {{ govukButton({ text: "Sign in", preventDoubleClick: true }) }}
+        </form>
+      {% else %}
+        <p class="govuk-body">Sign in with your work account.</p>
+        {{ govukButton({ text: "Sign in with Microsoft", href: "/auth/start" }) }}
+      {% endif %}
     </div>
   </div>
 {% endblock %}

@@ -60,9 +60,7 @@ describe('context and cache', () => {
           assetPath: '/public/assets',
           breadcrumbs: [],
           getAssetPath: expect.any(Function),
-          navigation: expect.arrayContaining([
-            { current: false, text: 'Users', href: '/users' }
-          ]),
+          navigation: [],
           adminUser: null,
           serviceName: 'Web Administration Portal',
           serviceUrl: '/'
@@ -141,9 +139,7 @@ describe('context and cache', () => {
           assetPath: '/public/assets',
           breadcrumbs: [],
           getAssetPath: expect.any(Function),
-          navigation: expect.arrayContaining([
-            { current: false, text: 'Users', href: '/users' }
-          ]),
+          navigation: [],
           adminUser: null,
           serviceName: 'Web Administration Portal',
           serviceUrl: '/'

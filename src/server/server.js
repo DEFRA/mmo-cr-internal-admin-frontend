@@ -17,8 +17,13 @@ import { metrics } from '@defra/cdp-metrics'
 import { cookieConsent } from '#/server/plugins/cookie-consent.js'
 import { csrf } from '#/server/plugins/csrf.js'
 import { adminAuth } from '#/server/plugins/admin-auth.js'
+import {
+  assertAuthenticationConfiguration,
+  closeEntraClient
+} from '#/server/common/helpers/admin-auth/entra.js'
 
 export async function createServer() {
+  assertAuthenticationConfiguration()
   const server = hapi.server({
     host: config.get('host'),
     port: config.get('port'),
@@ -71,6 +76,7 @@ export async function createServer() {
     router // Register all the controllers/routes defined in src/server/router.js
   ])
 
+  server.events.on('stop', closeEntraClient)
   server.ext('onPreResponse', catchAll)
 
   return server

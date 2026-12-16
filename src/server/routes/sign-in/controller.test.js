@@ -51,10 +51,10 @@ describe('#signIn', () => {
     expect(users.statusCode).toBe(statusCodes.ok)
     expect(users.result).toContain('Sam Smith')
 
-    const signedOut = await agent.get('/sign-out')
+    const signedOut = await agent.post('/sign-out')
     const afterSignOut = await agent.get('/users')
 
-    expect(signedOut.headers.location).toBe('/sign-in')
+    expect(signedOut.headers.location).toBe('/signed-out')
     expect(afterSignOut.headers.location).toBe('/sign-in')
   })
 
