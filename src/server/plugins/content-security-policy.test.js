@@ -20,4 +20,12 @@ describe('#contentSecurityPolicy', () => {
 
     expect(resp.headers['content-security-policy']).toBeDefined()
   })
+
+  test('Should allow forms to redirect to the Entra sign-out endpoint', async () => {
+    const resp = await server.inject({ method: 'GET', url: '/' })
+
+    expect(resp.headers['content-security-policy']).toContain(
+      "form-action 'self' https://login.microsoftonline.com;"
+    )
+  })
 })

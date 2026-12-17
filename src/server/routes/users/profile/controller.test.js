@@ -37,9 +37,11 @@ describe('#userProfile', () => {
       'User ID',
       'Email address',
       'Phone number',
-      'Postal address',
+      'Address',
+      'Status',
+      'Assisted digital status',
       'Administration',
-      'Status'
+      'Created on'
     ])
     expect($('a[href="/users/1235/deactivate"]').text()).toBe('Deactivate user')
     expect(
@@ -66,7 +68,7 @@ describe('#userProfile', () => {
     )
   })
 
-  test('Should keep the original profile template for John Smith', async () => {
+  test('Should show the profile fields in the design order for John Smith', async () => {
     const $ = load((await agent.get('/users/1234')).result)
 
     expect(summaryKeys($)).toEqual([

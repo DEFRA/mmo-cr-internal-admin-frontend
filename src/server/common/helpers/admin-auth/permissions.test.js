@@ -208,7 +208,7 @@ describe('#rolePermissions', () => {
     expect($('main').text()).not.toContain('email or telephone')
     expect(profile('dt:contains("Email address")')).toHaveLength(0)
     expect(profile('dt:contains("Phone number")')).toHaveLength(0)
-    expect(profile('dt:contains("Postal address")')).toHaveLength(0)
+    expect(profile('dt:contains("Address")')).toHaveLength(0)
     expect(byEmail('[data-testid="users-empty"]')).toHaveLength(1)
   })
 })
