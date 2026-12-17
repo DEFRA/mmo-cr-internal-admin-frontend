@@ -40,7 +40,14 @@ export function authLog(level, entity, fn, message, details, logger) {
     Object.entries(details ?? {}).filter(([, value]) => value != null)
   )
   const data = Object.keys(present).length > 0 ? present : undefined
-  LEVELS[level]({ journey: AUTH_JOURNEY, entity, fn, message, data, logger })
+  ;(LEVELS[level] ?? logInfo)({
+    journey: AUTH_JOURNEY,
+    entity,
+    fn,
+    message,
+    data,
+    logger
+  })
 }
 
 export function aadstsCode(value) {

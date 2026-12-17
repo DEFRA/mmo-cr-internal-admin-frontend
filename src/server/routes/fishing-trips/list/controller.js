@@ -160,6 +160,7 @@ export const exportController = {
   },
   handler(request, h) {
     const trips = matchingTrips(request)
+    const csv = tripsToCsv(getStore(request), trips)
     logInfo({
       journey: 'CATCH-RECORD-EXPORT',
       entity: LOG_ENTITY,
@@ -169,7 +170,7 @@ export const exportController = {
       logger: request.logger
     })
     return h
-      .response(tripsToCsv(getStore(request), trips))
+      .response(csv)
       .type('text/csv; charset=utf-8')
       .header('content-disposition', 'attachment; filename="fishing-trips.csv"')
   }
