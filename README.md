@@ -195,6 +195,43 @@ documented in [ADR 0002](docs/adr/0002-entra-workforce-authentication-and-rbac.m
 Full Ops catch-record mutations remain disabled until explicitly approved with
 `ENABLE_FULL_OPS_CATCH_MUTATIONS=true`.
 
+## Backend services (vessels)
+
+With Entra sign-in (`ADMIN_AUTH_MODE=workforce`), the vessel pages call the
+backend APIs as the signed-in staff user. Each service is used only when both its
+URL and its Entra API scope are set; otherwise the pages keep using the session
+mock data (a missing scope is logged at start-up as `[CONFIG][BACKEND][SCOPE-MISSING]`).
+
+| Variable                        | Purpose                                                             |
+| ------------------------------- | ------------------------------------------------------------------- |
+| `REFERENCE_DATA_SERVICE_URL`    | Reference Data Service base URL (vessels list, details, CSV export) |
+| `REFERENCE_DATA_SERVICE_SCOPE`  | Staff API scope it accepts, e.g. `api://<app-id>/.default`          |
+| `CATCH_RECORDING_SERVICE_URL`   | Catch Recording Service base URL (vessel fishing trips)             |
+| `CATCH_RECORDING_SERVICE_SCOPE` | Staff API scope its `/v1/admin` routes accept                       |
+| `BACKEND_REQUEST_TIMEOUT_MS`    | JSON request timeout (default 10000)                                |
+| `BACKEND_EXPORT_TIMEOUT_MS`     | Streamed CSV export timeout (default 120000)                        |
+
+Sign-in also requests `offline_access` and the first configured scope. The access
+and refresh tokens are kept only in the server-side session and refreshed
+(including for the other service's scope) when needed; a revoked refresh token
+signs the user out. The Admin app registration needs delegated API permissions
+(with admin consent) for each scope. The services authorise staff through the User
+Profile Service roles: vessel reads need `reference-data.read`, the vessel export
+needs `reference-data.export` and fishing trips need `catch-record.admin.read`.
+
+| Page                     | Source                                                            |
+| ------------------------ | ----------------------------------------------------------------- |
+| Vessels list and filters | `GET /api/v1/reference-data/vessels`                              |
+| Export vessel data       | `GET /api/v1/reference-data/vessels?format=csv` (streamed)        |
+| Vessel details           | `GET /api/v1/reference-data/vessels/{id}`                         |
+| Vessel fishing trips     | `GET /v1/admin/catch-records?vesselId={id}` (paged, 10 per page)  |
+| Users, history and notes | Session mock data keyed by the vessel GUID until their APIs exist |
+
+The "Vessel" filter uses an exact PLN match when one exists, otherwise a name
+match. With no status filter, active and inactive vessels are both listed. Mock
+vessel ids (not GUIDs) still open from the session data, so links from the mock
+users pages keep working.
+
 ## Local Development
 
 ### Setup

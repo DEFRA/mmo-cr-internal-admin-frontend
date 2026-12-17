@@ -1,20 +1,13 @@
 import Joi from 'joi'
 
-import { getStore } from '#/server/common/helpers/admin-store/admin-store.js'
 import {
-  searchVessels,
-  vesselsToCsv
-} from '#/server/common/helpers/vessels/vessels-service.js'
-import {
-  VESSEL_STATUSES,
-  VESSELS_PAGE_SIZE
-} from '#/server/common/helpers/vessels/constants.js'
+  exportVessels,
+  findVessels
+} from '#/server/common/helpers/vessels/vessels-repository.js'
+import { VESSEL_STATUSES } from '#/server/common/helpers/vessels/constants.js'
 import { exportHref } from '#/server/common/helpers/csv/csv.js'
 import { ADMINISTRATION_FILTER_ORDER } from '#/server/common/helpers/users/constants.js'
-import {
-  buildPagination,
-  paginate
-} from '#/server/common/helpers/forms/pagination.js'
+import { buildPagination } from '#/server/common/helpers/forms/pagination.js'
 
 const listOf = (values) =>
   Joi.array()
@@ -36,14 +29,13 @@ const validateQuery = {
   failAction: (_request, h) => h.redirect('/vessels').takeover()
 }
 
-const matchingVessels = (request) =>
-  searchVessels(getStore(request).vessels, {
-    s: request.query.s,
-    vessel: request.query.vessel,
-    adminPort: request.query['admin-port'],
-    status: request.query.status,
-    administration: request.query.administration
-  })
+const searchFilters = (query) => ({
+  s: query.s,
+  vessel: query.vessel,
+  adminPort: query['admin-port'],
+  status: query.status,
+  administration: query.administration
+})
 
 function filterGroups(query) {
   const checked = (options, selected) =>
@@ -86,12 +78,12 @@ function filterGroups(query) {
 
 export const listController = {
   options: { validate: validateQuery },
-  handler(request, h) {
+  async handler(request, h) {
     const { query } = request
-    const { items, page, totalPages } = paginate(
-      matchingVessels(request),
-      query.page,
-      VESSELS_PAGE_SIZE
+    const { items, page, totalPages } = await findVessels(
+      request,
+      searchFilters(query),
+      query.page
     )
 
     return h.view('vessels/list/index', {
@@ -115,10 +107,15 @@ export const listController = {
  */
 export const exportController = {
   options: { validate: validateQuery },
-  handler(request, h) {
+  async handler(request, h) {
+    const { body, contentDisposition } = await exportVessels(
+      request,
+      searchFilters(request.query)
+    )
     return h
-      .response(vesselsToCsv(matchingVessels(request)))
+      .response(body)
       .type('text/csv; charset=utf-8')
-      .header('content-disposition', 'attachment; filename="vessels.csv"')
+      .header('cache-control', 'no-store')
+      .header('content-disposition', contentDisposition)
   }
 }

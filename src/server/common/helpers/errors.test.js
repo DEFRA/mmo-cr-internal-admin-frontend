@@ -123,4 +123,21 @@ describe('#catchAll', () => {
       statusCodes.internalServerError
     )
   })
+
+  test('Should send the user to sign in again when their staff tokens are unavailable', () => {
+    const reset = vi.fn()
+    const redirect = vi.fn(() => 'redirect')
+    const request = {
+      response: {
+        isBoom: true,
+        output: { statusCode: statusCodes.unauthorized },
+        data: { reauthenticate: true }
+      },
+      yar: { reset }
+    }
+
+    expect(catchAll(request, { redirect })).toBe('redirect')
+    expect(reset).toHaveBeenCalled()
+    expect(redirect).toHaveBeenCalledWith('/sign-in?expired=1')
+  })
 })

@@ -12,6 +12,7 @@ import {
   EntraAuthenticationError
 } from '#/server/common/helpers/admin-auth/entra.js'
 import { isSafeRedirect } from '#/server/common/helpers/is-safe-redirect.js'
+import { storeTokenSet } from '#/server/common/helpers/backend/access-tokens.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 import {
   aadstsCode,
@@ -136,12 +137,15 @@ export const authCallbackController = {
     const startedAt = Date.now()
     logCallbackReceived(request.query)
     try {
-      const { account, returnTo } = await completeAuthorization(request)
+      const { account, returnTo, tokenSet } =
+        await completeAuthorization(request)
       logIgnoredRoles(account.ignoredRoleValues)
       signIn(request, account)
+      storeTokenSet(request, tokenSet)
       authLog('info', ['SIGN-IN', 'CALLBACK', 'SUCCESS'], {
         userId: account.userId,
         roleKeys: account.roleKeys ?? [account.roleKey],
+        apiAccess: Boolean(tokenSet),
         durationMs: durationSince(startedAt)
       })
       return seeOther(h, isSafeRedirect(returnTo) ? returnTo : '/')

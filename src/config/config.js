@@ -212,6 +212,52 @@ export const config = convict({
       }
     }
   },
+  backendServices: {
+    requestTimeoutMs: {
+      doc: 'Timeout for JSON requests to the backend services',
+      format: 'nat',
+      default: 10000,
+      env: 'BACKEND_REQUEST_TIMEOUT_MS'
+    },
+    exportTimeoutMs: {
+      doc: 'Timeout for streamed CSV exports from the backend services',
+      format: 'nat',
+      default: 120000,
+      env: 'BACKEND_EXPORT_TIMEOUT_MS'
+    },
+    referenceData: {
+      url: {
+        doc: 'Reference Data Service base URL; vessels use mock data while this or its scope is unset',
+        format: String,
+        nullable: true,
+        default: null,
+        env: 'REFERENCE_DATA_SERVICE_URL'
+      },
+      scope: {
+        doc: 'Entra scope for staff access tokens accepted by the Reference Data Service, e.g. api://<app-id>/.default',
+        format: String,
+        nullable: true,
+        default: null,
+        env: 'REFERENCE_DATA_SERVICE_SCOPE'
+      }
+    },
+    catchRecording: {
+      url: {
+        doc: 'Catch Recording Service base URL; vessel fishing trips use mock data while this or its scope is unset',
+        format: String,
+        nullable: true,
+        default: null,
+        env: 'CATCH_RECORDING_SERVICE_URL'
+      },
+      scope: {
+        doc: 'Entra scope for staff access tokens accepted by the Catch Recording Service admin API',
+        format: String,
+        nullable: true,
+        default: null,
+        env: 'CATCH_RECORDING_SERVICE_SCOPE'
+      }
+    }
+  },
   redis: {
     host: {
       doc: 'Redis cache host',
