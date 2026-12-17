@@ -130,6 +130,7 @@ export const exportController = {
   options: { validate: validateQuery },
   handler(request, h) {
     const vessels = matchingVessels(request)
+    const csv = vesselsToCsv(vessels)
     logInfo({
       journey: 'VESSEL-EXPORT',
       entity: LOG_ENTITY,
@@ -139,7 +140,7 @@ export const exportController = {
       logger: request.logger
     })
     return h
-      .response(vesselsToCsv(vessels))
+      .response(csv)
       .type('text/csv; charset=utf-8')
       .header('content-disposition', 'attachment; filename="vessels.csv"')
   }

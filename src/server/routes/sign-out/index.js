@@ -22,15 +22,27 @@ export const signOut = {
             request.yar.reset()
 
             if (config.get('authentication.mode') === 'mock') {
-              authLog('info', SIGN_OUT, 'signOut', SUCCESS, { mode: 'mock' })
+              authLog(
+                'info',
+                SIGN_OUT,
+                'signOut',
+                SUCCESS,
+                { mode: 'mock' },
+                request.logger
+              )
               return h.redirect(SIGNED_OUT_PATH).code(statusCodes.seeOther)
             }
 
             try {
               const url = await createLogoutUrl()
-              authLog('info', SIGN_OUT, 'signOut', SUCCESS, {
-                mode: 'workforce'
-              })
+              authLog(
+                'info',
+                SIGN_OUT,
+                'signOut',
+                SUCCESS,
+                { mode: 'workforce' },
+                request.logger
+              )
               return h.redirect(url.href).code(statusCodes.seeOther)
             } catch (error) {
               authLog(
@@ -38,7 +50,8 @@ export const signOut = {
                 SIGN_OUT,
                 'signOut',
                 'LOGOUT-URL-FAILURE',
-                providerErrorDetails(error)
+                providerErrorDetails(error),
+                request.logger
               )
               return h.redirect(SIGNED_OUT_PATH).code(statusCodes.seeOther)
             }

@@ -78,10 +78,10 @@ describe('sign out', () => {
 
     expect(response.location).toBe('/signed-out')
     expect(response.statusCode).toBe(303)
-    expect(mocks.logger.error).toHaveBeenCalledWith(
+    expect(request.logger.error).toHaveBeenCalledWith(
       '[AUTH][SIGN-OUT][signOut][LOGOUT-URL-FAILURE][{"errorType":"Error"}]'
     )
-    expect(JSON.stringify(mocks.logger.error.mock.calls)).not.toContain(
+    expect(JSON.stringify(request.logger.error.mock.calls)).not.toContain(
       'provider unavailable'
     )
   })

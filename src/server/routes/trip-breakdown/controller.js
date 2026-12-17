@@ -147,6 +147,7 @@ export const exportController = {
   options: { validate: validateQuery },
   handler(request, h) {
     const entries = matchingEntries(request.query)
+    const csv = catchEntriesToCsv(entries)
     logInfo({
       journey: 'CATCH-ENTRY-EXPORT',
       entity: LOG_ENTITY,
@@ -156,7 +157,7 @@ export const exportController = {
       logger: request.logger
     })
     return h
-      .response(catchEntriesToCsv(entries))
+      .response(csv)
       .type('text/csv; charset=utf-8')
       .header(
         'content-disposition',

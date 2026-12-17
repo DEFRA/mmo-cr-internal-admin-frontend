@@ -39,6 +39,14 @@ describe('authLog', () => {
     )
   })
 
+  test('falls back to info for an unknown level', () => {
+    authLog('notice', 'SIGN-IN', 'authStart', 'REDIRECT')
+
+    expect(mocks.logger.info).toHaveBeenCalledWith(
+      '[AUTH][SIGN-IN][authStart][REDIRECT]'
+    )
+  })
+
   test('uses the request logger when one is supplied', () => {
     const logger = { error: vi.fn() }
 

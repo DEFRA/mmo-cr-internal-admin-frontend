@@ -40,6 +40,7 @@ vi.mock('undici', () => ({
 }))
 
 import { customFetch } from 'openid-client'
+import { createLogger } from '#/server/common/helpers/logging/logger.js'
 import {
   assertAuthenticationConfiguration,
   completeAuthorization,
@@ -305,6 +306,40 @@ describe('Entra authentication', () => {
       client_id: clientId,
       post_logout_redirect_uri: 'http://localhost:3000/'
     })
+  })
+
+  test.each([
+    ['authentication.entra.clientId', null, 'missing_entra_settings'],
+    ['authentication.entra.tenantId', 'bad', 'invalid_entra_settings'],
+    ['session.cookie.password', 'short', 'insecure_session_cookie_secret'],
+    ['authentication.entra.redirectUri', 'not a url', 'invalid_redirect_uri']
+  ])('logs a fixed reason code when %s is invalid', (key, value, reason) => {
+    const error = vi.spyOn(createLogger(), 'error').mockImplementation(() => {})
+    config.set(key, value)
+
+    expect(assertAuthenticationConfiguration).toThrow()
+    expect(error).toHaveBeenCalledWith(
+      `[AUTH][CONFIG][assertAuthenticationConfiguration][FAILURE][{"mode":"workforce","reason":"${reason}"}]`
+    )
+    error.mockRestore()
+  })
+
+  test('logs mock_mode_not_permitted and insecure_session_cookie_flag reasons', () => {
+    const error = vi.spyOn(createLogger(), 'error').mockImplementation(() => {})
+    config.set('isProduction', true)
+    config.set('session.cookie.secure', false)
+    expect(assertAuthenticationConfiguration).toThrow()
+
+    config.set('authentication.mode', 'mock')
+    config.set('isTest', false)
+    vi.stubEnv('AWS_EMF_ENVIRONMENT', 'Dev')
+    vi.stubEnv('NODE_ENV', 'production')
+    expect(assertAuthenticationConfiguration).toThrow()
+
+    const messages = error.mock.calls.map(([message]) => message)
+    expect(messages[0]).toContain('"reason":"insecure_session_cookie_flag"')
+    expect(messages[1]).toContain('"reason":"mock_mode_not_permitted"')
+    error.mockRestore()
   })
 
   test('requires secure session cookies in production', () => {
