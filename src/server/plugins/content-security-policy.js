@@ -30,7 +30,9 @@ const contentSecurityPolicy = {
     ],
     styleSrc: ['self'],
     frameAncestors: ['none'],
-    formAction: ['self'],
+    // Sign out posts to /sign-out, which redirects to the Entra logout
+    // endpoint; browsers apply form-action to that redirect too.
+    formAction: ['self', 'https://login.microsoftonline.com'],
     manifestSrc: ['self'],
     generateNonces: true
   }

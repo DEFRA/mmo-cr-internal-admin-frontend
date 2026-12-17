@@ -58,6 +58,18 @@ describe('#signIn', () => {
     expect(afterSignOut.headers.location).toBe('/sign-in')
   })
 
+  test('Should sign out using the crumb rendered in the header form', async () => {
+    const agent = await createAgent(server).signIn()
+    const $ = load((await agent.get('/users')).result)
+    const crumb = $('form[action="/sign-out"] input[name="crumb"]').val()
+
+    expect(crumb).toBeTruthy()
+
+    const signedOut = await agent.post('/sign-out', { crumb })
+
+    expect(signedOut.headers.location).toBe('/signed-out')
+  })
+
   test('Should send signed-in users from sign in to the portal home', async () => {
     const agent = await createAgent(server).signIn()
     const { headers } = await agent.get('/sign-in')

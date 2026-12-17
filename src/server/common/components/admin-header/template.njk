@@ -8,7 +8,7 @@
           <span class="app-admin-header__account-line">{{ params.user.email }}</span>
           <span class="app-admin-header__account-line">Role: {{ params.user.role }}</span>
           <form method="post" action="{{ params.signOutHref | default('/sign-out') }}">
-            <input type="hidden" name="crumb" value="{{ crumb }}">
+            <input type="hidden" name="crumb" value="{{ params.crumb }}">
             <button type="submit" class="app-admin-header__link">Sign out</button>
           </form>
         </div>
