@@ -195,6 +195,42 @@ documented in [ADR 0002](docs/adr/0002-entra-workforce-authentication-and-rbac.m
 Full Ops catch-record mutations remain disabled until explicitly approved with
 `ENABLE_FULL_OPS_CATCH_MUTATIONS=true`.
 
+## Backend services (vessels)
+
+With Entra sign-in (`ADMIN_AUTH_MODE=workforce`), the vessel pages call the
+Reference Data Service as the signed-in staff user. It is used only when both its
+URL and its Entra API scope are set; otherwise the pages keep using the session
+mock data (a missing scope is logged at start-up as
+`[AUTH][CONFIG][assertAuthenticationConfiguration][BACKEND-SCOPE-MISSING]`).
+
+| Variable                       | Purpose                                                             |
+| ------------------------------ | ------------------------------------------------------------------- |
+| `REFERENCE_DATA_SERVICE_URL`   | Reference Data Service base URL (vessels list, details, CSV export) |
+| `REFERENCE_DATA_SERVICE_SCOPE` | Staff API scope it accepts, e.g. `<app-client-id>/.default`         |
+| `BACKEND_REQUEST_TIMEOUT_MS`   | JSON request timeout (default 10000)                                |
+| `BACKEND_EXPORT_TIMEOUT_MS`    | Streamed CSV export timeout (default 120000)                        |
+
+Use the `api://` form of the scope only if the app registration has that
+Application ID URI; otherwise Entra rejects sign-in with `AADSTS500011`. Sign-in
+also requests `offline_access`. The access and refresh tokens are kept only in the
+server-side session and refreshed when needed; a revoked refresh token signs the
+user out. The token's audience and issuer must match the service's
+`ENTRA_STAFF_AUDIENCE` and `ENTRA_STAFF_ISSUER`. The service authorises staff
+through the User Profile Service roles: vessel reads need `reference-data.read`
+and the vessel export needs `reference-data.export`.
+
+| Page                                    | Source                                                            |
+| --------------------------------------- | ----------------------------------------------------------------- |
+| Vessels list and filters                | `GET /api/v1/reference-data/vessels`                              |
+| Export vessel data                      | `GET /api/v1/reference-data/vessels?format=csv` (streamed)        |
+| Vessel details                          | `GET /api/v1/reference-data/vessels/{id}`                         |
+| Users, fishing trips, history and notes | Session mock data keyed by the vessel GUID until their APIs exist |
+
+The "Vessel" filter uses an exact PLN match when one exists, otherwise a name
+match. With no status filter, active and inactive vessels are both listed. Mock
+vessel ids (not GUIDs) still open from the session data, so links from the mock
+users pages keep working.
+
 ## Local Development
 
 ### Setup

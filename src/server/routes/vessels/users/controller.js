@@ -66,15 +66,17 @@ function removeViewModel(request, store, vessel, extra = {}) {
 }
 
 export const addUserController = {
-  handler(request, h) {
-    const { store, vessel } = loadVessel(request)
+  async handler(request, h) {
+    const { store, vessel } = await loadVessel(request)
     return h.view('vessels/users/add', addViewModel(request, store, vessel))
   }
 }
 
 export const addUserPostController = {
-  handler(request, h) {
-    const { store, vessel, actor } = loadVessel(request)
+  async handler(request, h) {
+    const { store, vessel, actor } = await loadVessel(request, {
+      persist: true
+    })
     const userIds = linkableUsers(store, vessel).map((user) => user.id)
     const { values, errors } = validateForm(
       addVesselUserSchema(userIds),
@@ -122,8 +124,8 @@ export const addUserPostController = {
 }
 
 export const removeUserController = {
-  handler(request, h) {
-    const { store, vessel } = loadVessel(request)
+  async handler(request, h) {
+    const { store, vessel } = await loadVessel(request)
     return h.view(
       'vessels/users/remove',
       removeViewModel(request, store, vessel)
@@ -132,8 +134,10 @@ export const removeUserController = {
 }
 
 export const removeUserPostController = {
-  handler(request, h) {
-    const { store, vessel, actor } = loadVessel(request)
+  async handler(request, h) {
+    const { store, vessel, actor } = await loadVessel(request, {
+      persist: true
+    })
     const userIds = removableLinks(request, store, vessel).map(
       ({ user }) => user.id
     )

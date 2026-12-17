@@ -10,7 +10,8 @@ const oidcMocks = vi.hoisted(() => ({
   randomPKCECodeVerifier: vi.fn(),
   randomState: vi.fn(),
   calculatePKCECodeChallenge: vi.fn(),
-  buildEndSessionUrl: vi.fn()
+  buildEndSessionUrl: vi.fn(),
+  refreshTokenGrant: vi.fn()
 }))
 
 vi.mock('openid-client', async (importOriginal) => ({
@@ -22,7 +23,8 @@ vi.mock('openid-client', async (importOriginal) => ({
   randomPKCECodeVerifier: oidcMocks.randomPKCECodeVerifier,
   randomState: oidcMocks.randomState,
   calculatePKCECodeChallenge: oidcMocks.calculatePKCECodeChallenge,
-  buildEndSessionUrl: oidcMocks.buildEndSessionUrl
+  buildEndSessionUrl: oidcMocks.buildEndSessionUrl,
+  refreshTokenGrant: oidcMocks.refreshTokenGrant
 }))
 
 const undiciMocks = vi.hoisted(() => ({
@@ -47,6 +49,7 @@ import {
   closeEntraClient,
   createAuthorizationUrl,
   createLogoutUrl,
+  refreshAccessToken,
   validateIdentityClaims
 } from './entra.js'
 
@@ -72,6 +75,8 @@ describe('Entra authentication', () => {
     vi.unstubAllGlobals()
     config.set('httpProxy', null)
     config.set('isTest', true)
+    config.set('backendServices.referenceData.url', null)
+    config.set('backendServices.referenceData.scope', null)
   })
 
   beforeEach(async () => {
@@ -99,6 +104,115 @@ describe('Entra authentication', () => {
     oidcMocks.authorizationCodeGrant.mockResolvedValue({
       claims: validClaims
     })
+  })
+
+  test('asks for a refreshable staff API token when a backend service is configured', async () => {
+    config.set('backendServices.referenceData.url', 'https://backend.test')
+    config.set('backendServices.referenceData.scope', 'api://rds/.default')
+    oidcMocks.authorizationCodeGrant.mockResolvedValue({
+      claims: validClaims,
+      access_token: 'rds-token',
+      refresh_token: 'refresh-token',
+      expires_in: 3600
+    })
+    const session = new Map()
+    const request = {
+      url: { search: '?code=authorization-code&state=state-value' },
+      yar: {
+        get: (key) => session.get(key),
+        set: (key, value) => session.set(key, value),
+        clear: (key) => session.delete(key)
+      }
+    }
+
+    await createAuthorizationUrl(request)
+    const { tokenSet } = await completeAuthorization(request)
+
+    expect(oidcMocks.buildAuthorizationUrl.mock.calls[0][1].scope).toBe(
+      'openid profile email offline_access api://rds/.default'
+    )
+    expect(tokenSet).toMatchObject({
+      scope: 'api://rds/.default',
+      accessToken: 'rds-token',
+      refreshToken: 'refresh-token'
+    })
+    expect(tokenSet.expiresAt).toBeGreaterThan(Date.now() + 3500 * 1000)
+  })
+
+  test('refreshes a staff access token for another API scope', async () => {
+    oidcMocks.refreshTokenGrant.mockResolvedValue({
+      access_token: 'other-token',
+      expires_in: 3600
+    })
+
+    const tokenSet = await refreshAccessToken(
+      'refresh-token',
+      'api://other/.default'
+    )
+
+    expect(oidcMocks.refreshTokenGrant).toHaveBeenCalledWith(
+      { issuer: 'workforce-tenant' },
+      'refresh-token',
+      { scope: 'api://other/.default offline_access' }
+    )
+    expect(tokenSet).toMatchObject({
+      scope: 'api://other/.default',
+      accessToken: 'other-token',
+      refreshToken: null
+    })
+  })
+
+  test('rejects a refresh that returns no access token', async () => {
+    oidcMocks.refreshTokenGrant.mockResolvedValue({ expires_in: 3600 })
+
+    await expect(
+      refreshAccessToken('refresh-token', 'api://other/.default')
+    ).rejects.toMatchObject({ reason: 'missing_access_token' })
+  })
+
+  test('returns no token set when sign-in issues no access token, and assumes a short lifetime when none is given', async () => {
+    config.set('backendServices.referenceData.url', 'https://backend.test')
+    config.set('backendServices.referenceData.scope', 'api://rds/.default')
+    const session = new Map()
+    const request = {
+      url: { search: '?code=authorization-code&state=state-value' },
+      yar: {
+        get: (key) => session.get(key),
+        set: (key, value) => session.set(key, value),
+        clear: (key) => session.delete(key)
+      }
+    }
+    oidcMocks.authorizationCodeGrant.mockResolvedValueOnce({
+      claims: validClaims
+    })
+    await createAuthorizationUrl(request)
+    const withoutToken = await completeAuthorization(request)
+
+    oidcMocks.refreshTokenGrant.mockResolvedValue({
+      access_token: 'other-token'
+    })
+    const refreshed = await refreshAccessToken(
+      'refresh-token',
+      'api://other/.default'
+    )
+
+    expect(withoutToken.tokenSet).toBeNull()
+    expect(refreshed.expiresAt).toBeLessThanOrEqual(Date.now() + 300 * 1000)
+  })
+
+  test('warns at start-up about a backend service URL without its API scope', () => {
+    config.set('backendServices.referenceData.url', 'https://backend.test')
+    const logger = createLogger()
+    vi.spyOn(logger, 'isLevelEnabled').mockReturnValue(true)
+    vi.spyOn(logger, 'info').mockImplementation(() => {})
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+
+    assertAuthenticationConfiguration()
+
+    expect(warn).toHaveBeenCalledWith(
+      '[AUTH][CONFIG][assertAuthenticationConfiguration][BACKEND-SCOPE-MISSING][{"services":["referenceData"]}]'
+    )
+    vi.restoreAllMocks()
   })
 
   test('uses state, nonce and PKCE through the authorization-code callback', async () => {

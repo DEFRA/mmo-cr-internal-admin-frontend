@@ -4,12 +4,15 @@ import { ProxyAgent, fetch as undiciFetch } from 'undici'
 import { config } from '#/config/config.js'
 import { roleForClaim } from './admin-user.js'
 import { authLog, durationSince, providerErrorDetails } from './auth-log.js'
+import { servicesMissingScope, signInApiScope } from '../backend/services.js'
 
 const ENTRA = 'ENTRA'
 const CONFIG = 'CONFIG'
 const SUCCESS = 'SUCCESS'
 const FAILURE = 'FAILURE'
 const TRANSACTION_KEY = 'entraAuthTransaction'
+const IDENTITY_SCOPES = ['openid', 'profile', 'email']
+const DEFAULT_ACCESS_TOKEN_LIFETIME_SECONDS = 300
 const TRANSACTION_MAX_AGE_MS = 10 * 60 * 1000
 const CLOCK_SKEW_SECONDS = 60
 const GUID_PATTERN =
@@ -118,6 +121,19 @@ export function assertAuthenticationConfiguration() {
       reason: error.configReason ?? 'invalid_configuration'
     })
     throw error
+  }
+
+  if (mode !== 'mock') {
+    const missingScope = servicesMissingScope()
+    if (missingScope.length) {
+      authLog(
+        'warn',
+        CONFIG,
+        'assertAuthenticationConfiguration',
+        'BACKEND-SCOPE-MISSING',
+        { services: missingScope }
+      )
+    }
   }
 
   authLog('info', CONFIG, 'assertAuthenticationConfiguration', SUCCESS, {
@@ -255,6 +271,46 @@ function registeredUri(name, value, expectedPath) {
   return url
 }
 
+function signInScopes() {
+  const apiScope = signInApiScope()
+  return [
+    ...IDENTITY_SCOPES,
+    ...(apiScope ? ['offline_access', apiScope] : [])
+  ].join(' ')
+}
+
+function accessTokenFrom(tokens, scope) {
+  if (typeof tokens?.access_token !== 'string' || !tokens.access_token) {
+    return null
+  }
+  const lifetime = Number.isFinite(tokens.expires_in)
+    ? tokens.expires_in
+    : DEFAULT_ACCESS_TOKEN_LIFETIME_SECONDS
+  return {
+    scope,
+    accessToken: tokens.access_token,
+    expiresAt: Date.now() + lifetime * 1000,
+    refreshToken:
+      typeof tokens.refresh_token === 'string' ? tokens.refresh_token : null
+  }
+}
+
+/**
+ * Exchanges the signed-in user's refresh token for a staff access token for
+ * another backend API scope (or a fresh one for the same scope).
+ */
+export async function refreshAccessToken(refreshToken, scope) {
+  const configuration = await clientConfiguration()
+  const tokens = await oidc.refreshTokenGrant(configuration, refreshToken, {
+    scope: `${scope} offline_access`
+  })
+  const tokenSet = accessTokenFrom(tokens, scope)
+  if (!tokenSet) {
+    throw new EntraAuthenticationError('missing_access_token')
+  }
+  return tokenSet
+}
+
 export async function createAuthorizationUrl(request) {
   const configuration = await clientConfiguration()
   const state = oidc.randomState()
@@ -275,7 +331,7 @@ export async function createAuthorizationUrl(request) {
     client_id: entraSettings().clientId,
     redirect_uri: entraSettings().redirectUri,
     response_type: 'code',
-    scope: 'openid profile email',
+    scope: signInScopes(),
     state,
     nonce,
     code_challenge: codeChallenge,
@@ -398,9 +454,11 @@ export async function completeAuthorization(request) {
     throw new EntraAuthenticationError('missing_identity_token')
   }
 
+  const apiScope = signInApiScope()
   return {
     account: validateIdentityClaims(claims),
-    returnTo: transaction.returnTo
+    returnTo: transaction.returnTo,
+    tokenSet: apiScope ? accessTokenFrom(tokens, apiScope) : null
   }
 }
 

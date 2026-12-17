@@ -1,5 +1,6 @@
 import { logError, logWarn } from './logging/trace-log.js'
 import { statusCodes } from '../constants/status-codes.js'
+import { needsReauthentication } from './backend/access-tokens.js'
 
 const LOG_JOURNEY = 'REQUEST-HANDLING'
 const LOG_ENTITY = 'ERROR-PAGE'
@@ -24,6 +25,11 @@ export function catchAll(request, h) {
 
   if (!('isBoom' in response)) {
     return h.continue
+  }
+
+  if (needsReauthentication(response)) {
+    request.yar.reset()
+    return h.redirect('/sign-in?expired=1')
   }
 
   const statusCode = response.output.statusCode

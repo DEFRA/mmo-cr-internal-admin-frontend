@@ -12,7 +12,7 @@ import { notesPostController } from './notes/controller.js'
 
 const vesselParams = Joi.object({
   vesselId: Joi.string()
-    .pattern(/^[a-z0-9-]+$/)
+    .pattern(/^[A-Za-z0-9-]+$/)
     .required()
 })
 

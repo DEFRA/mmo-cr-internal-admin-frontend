@@ -77,8 +77,8 @@ export const profileController = {
         h.redirect(vesselPath(request.params.vesselId)).takeover()
     }
   },
-  handler(request, h) {
-    const { store, vessel } = loadVessel(request)
+  async handler(request, h) {
+    const { store, vessel } = await loadVessel(request)
     const { query } = request
 
     const range = {

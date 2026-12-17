@@ -13,8 +13,10 @@ const LOG_ENTITY = 'VESSEL'
 
 // An empty note is ignored, as on the user profile (validation is TBC)
 export const notesPostController = {
-  handler(request, h) {
-    const { store, vessel, actor } = loadVessel(request)
+  async handler(request, h) {
+    const { store, vessel, actor } = await loadVessel(request, {
+      persist: true
+    })
     const { values, errors } = validateForm(noteSchema, request.payload)
 
     if (!errors && values.note) {

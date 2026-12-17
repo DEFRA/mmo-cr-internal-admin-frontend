@@ -1,20 +1,13 @@
 import Joi from 'joi'
 
-import { getStore } from '#/server/common/helpers/admin-store/admin-store.js'
 import {
-  searchVessels,
-  vesselsToCsv
-} from '#/server/common/helpers/vessels/vessels-service.js'
-import {
-  VESSEL_STATUSES,
-  VESSELS_PAGE_SIZE
-} from '#/server/common/helpers/vessels/constants.js'
+  exportVessels,
+  findVessels
+} from '#/server/common/helpers/vessels/vessels-repository.js'
+import { VESSEL_STATUSES } from '#/server/common/helpers/vessels/constants.js'
 import { exportHref } from '#/server/common/helpers/csv/csv.js'
 import { ADMINISTRATION_FILTER_ORDER } from '#/server/common/helpers/users/constants.js'
-import {
-  buildPagination,
-  paginate
-} from '#/server/common/helpers/forms/pagination.js'
+import { buildPagination } from '#/server/common/helpers/forms/pagination.js'
 import { logDebug, logInfo } from '#/server/common/helpers/logging/trace-log.js'
 
 const LOG_JOURNEY = 'VESSEL-SEARCH'
@@ -40,14 +33,13 @@ const validateQuery = {
   failAction: (_request, h) => h.redirect('/vessels').takeover()
 }
 
-const matchingVessels = (request) =>
-  searchVessels(getStore(request).vessels, {
-    s: request.query.s,
-    vessel: request.query.vessel,
-    adminPort: request.query['admin-port'],
-    status: request.query.status,
-    administration: request.query.administration
-  })
+const searchFilters = (query) => ({
+  s: query.s,
+  vessel: query.vessel,
+  adminPort: query['admin-port'],
+  status: query.status,
+  administration: query.administration
+})
 
 function filterGroups(query) {
   const checked = (options, selected) =>
@@ -90,20 +82,19 @@ function filterGroups(query) {
 
 export const listController = {
   options: { validate: validateQuery },
-  handler(request, h) {
+  async handler(request, h) {
     const { query } = request
-    const vessels = matchingVessels(request)
-    const { items, page, totalPages } = paginate(
-      vessels,
-      query.page,
-      VESSELS_PAGE_SIZE
+    const { items, page, totalPages, total } = await findVessels(
+      request,
+      searchFilters(query),
+      query.page
     )
     logDebug({
       journey: LOG_JOURNEY,
       entity: LOG_ENTITY,
       fn: 'listController',
       message: 'SUCCESS',
-      data: { resultCount: vessels.length, page },
+      data: { resultCount: total, page },
       logger: request.logger
     })
 
@@ -128,20 +119,24 @@ export const listController = {
  */
 export const exportController = {
   options: { validate: validateQuery },
-  handler(request, h) {
-    const vessels = matchingVessels(request)
-    const csv = vesselsToCsv(vessels)
+  async handler(request, h) {
+    const { body, contentDisposition, rowCount } = await exportVessels(
+      request,
+      searchFilters(request.query)
+    )
     logInfo({
       journey: 'VESSEL-EXPORT',
       entity: LOG_ENTITY,
       fn: 'exportController',
       message: 'EXPORTED',
-      data: { rowCount: vessels.length },
+      // A streamed service export has no row count up front
+      data: rowCount === undefined ? { streamed: true } : { rowCount },
       logger: request.logger
     })
     return h
-      .response(csv)
+      .response(body)
       .type('text/csv; charset=utf-8')
-      .header('content-disposition', 'attachment; filename="vessels.csv"')
+      .header('cache-control', 'no-store')
+      .header('content-disposition', contentDisposition)
   }
 }
