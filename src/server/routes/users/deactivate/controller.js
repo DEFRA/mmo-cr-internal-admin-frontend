@@ -8,6 +8,10 @@ import {
   loadUser,
   profilePath
 } from '#/server/common/helpers/users/user-request.js'
+import { logInfo } from '#/server/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'ACCOUNT-MANAGEMENT'
+const LOG_ENTITY = 'ACCOUNTS'
 
 export const deactivateController = {
   handler(request, h) {
@@ -36,6 +40,13 @@ export const deactivatePostController = {
     if (user.status !== 'deactivated') {
       deactivateUser(user, actor)
       commitStore(request, store)
+      logInfo({
+        journey: LOG_JOURNEY,
+        entity: LOG_ENTITY,
+        fn: 'deactivatePostController',
+        message: 'DEACTIVATED',
+        logger: request.logger
+      })
       flashBanner(request, {
         title: 'User deactivated',
         text: `${user.fullName} can no longer access the service. Their records have been kept.`

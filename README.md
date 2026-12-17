@@ -316,6 +316,40 @@ the [.github/example.dependabot.yml](.github/example.dependabot.yml) to `.github
 
 Instructions for setting up SonarCloud can be found in [sonar-project.properties](./sonar-project.properties).
 
+## Logging
+
+Server-side code logs through `src/server/common/helpers/logging/trace-log.js` (`logInfo`, `logWarn`, `logDebug`,
+`logError`), which writes bracketed messages: `[JOURNEY][REFERENCE][ENTITY][JS_FUNCTION][MESSAGE][extra...]`, for example:
+
+```js
+logDebug({
+  journey: 'CATCH-RECORD-VIEW',
+  reference: trip.tripId,
+  entity: 'FISHING-TRIP',
+  fn: 'profileController',
+  message: 'VIEWED',
+  logger: request.logger
+})
+// [CATCH-RECORD-VIEW][A45352202606151201][FISHING-TRIP][profileController][VIEWED]
+```
+
+Journey, entity and message tokens are free-form literal strings chosen per function (upper-kebab-case recommended).
+The `REFERENCE` token is omitted when no reference is known. Staff sign-in and session events use `authLog`, which logs
+outcomes and reason codes only.
+
+Never log search filter values, query strings, form fields, note text, session contents, cookies, tokens, OIDC
+code/state/nonce/claims, user ids, staff names or emails, or the identities of impersonated or assisted users. See
+[ADR 0003](docs/adr/0003-structured-traceable-log-message-format.md); the Catch Record reference is the only
+vessel-derived value allowed in logs per [ADR 0005](docs/adr/0005-exception-log-catch-record-reference.md).
+
+Messages are made safe from CDP's log obfuscation, so they reach OpenSearch intact
+([ADR 0004](docs/adr/0004-cdp-safe-log-messages.md)):
+
+- Avoid these words in tokens and data keys: `user`, `name`, `address`, `street`, `postcode`, `pass`, `card`,
+  `registration`, `driving`, `passport` and `birth`.
+- Values we cannot rename are de-vowelled where CDP would mask them (`USER_CREATED` becomes `USR_CREATED`).
+- Email addresses and UK phone numbers are redacted.
+
 ## Licence
 
 THIS INFORMATION IS LICENSED UNDER THE CONDITIONS OF THE OPEN GOVERNMENT LICENCE found at:

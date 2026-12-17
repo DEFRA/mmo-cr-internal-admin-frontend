@@ -14,6 +14,10 @@ import {
   buildPagination,
   paginate
 } from '#/server/common/helpers/forms/pagination.js'
+import { logDebug, logInfo } from '#/server/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'CATCH-RECORD-SEARCH'
+const LOG_ENTITY = 'FISHING-TRIPS'
 
 const text = Joi.string().trim().allow('').max(100).default('')
 const datePart = Joi.string().trim().allow('').max(4).default('')
@@ -120,6 +124,14 @@ export const listController = {
       query.page,
       TRIPS_PAGE_SIZE
     )
+    logDebug({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'listController',
+      message: 'SUCCESS',
+      data: { resultCount: trips.length, page },
+      logger: request.logger
+    })
 
     return h.view('fishing-trips/list/index', {
       pageTitle: 'Fishing trips',
@@ -147,8 +159,17 @@ export const exportController = {
     }
   },
   handler(request, h) {
+    const trips = matchingTrips(request)
+    logInfo({
+      journey: 'CATCH-RECORD-EXPORT',
+      entity: LOG_ENTITY,
+      fn: 'exportController',
+      message: 'EXPORTED',
+      data: { rowCount: trips.length },
+      logger: request.logger
+    })
     return h
-      .response(tripsToCsv(getStore(request), matchingTrips(request)))
+      .response(tripsToCsv(getStore(request), trips))
       .type('text/csv; charset=utf-8')
       .header('content-disposition', 'attachment; filename="fishing-trips.csv"')
   }

@@ -1,16 +1,35 @@
+import { logError, logInfo } from '#/server/common/helpers/logging/trace-log.js'
 import { createServer } from '../../server.js'
 import { config } from '#/config/config.js'
 
+const LOG_JOURNEY = 'SERVICE-LIFECYCLE'
+const LOG_ENTITY = 'SERVER'
+
 async function startServer() {
-  const server = await createServer()
-  await server.start()
+  try {
+    const server = await createServer()
+    await server.start()
 
-  server.logger.info('Server started successfully')
-  server.logger.info(
-    `Access your frontend on http://localhost:${config.get('port')}`
-  )
+    logInfo({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'startServer',
+      message: 'STARTED',
+      data: { port: config.get('port') },
+      logger: server.logger
+    })
 
-  return server
+    return server
+  } catch (error) {
+    logError({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'startServer',
+      message: 'FAILURE',
+      error
+    })
+    throw error
+  }
 }
 
 export { startServer }

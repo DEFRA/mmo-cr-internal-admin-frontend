@@ -10,6 +10,7 @@ import { rememberSearch } from '#/server/common/helpers/search-state.js'
 import { isSafeRedirect } from '#/server/common/helpers/is-safe-redirect.js'
 import { authLog } from '#/server/common/helpers/admin-auth/auth-log.js'
 
+const SESSION = 'SESSION'
 const PUBLIC_PATHS = new Set([
   '/sign-in',
   '/auth/start',
@@ -42,17 +43,26 @@ export const adminAuth = {
         const user = getAdminUser(request)
         if (!hasValidAdminSession(request)) {
           if (user) {
-            authLog('info', ['SESSION', 'EXPIRED'], {
-              path: request.path,
-              userId: user.userId
-            })
+            authLog(
+              'info',
+              SESSION,
+              'onPreHandler',
+              'EXPIRED',
+              {},
+              request.logger
+            )
             request.yar.reset()
             return h.redirect('/sign-in?expired=1').takeover()
           }
 
-          authLog('info', ['SESSION', 'MISSING', 'REDIRECT'], {
-            path: request.path
-          })
+          authLog(
+            'info',
+            SESSION,
+            'onPreHandler',
+            'MISSING-REDIRECT',
+            {},
+            request.logger
+          )
           const returnTo = `${request.url.pathname}${request.url.search}`
           if (isSafeRedirect(returnTo)) {
             request.yar.set('authReturnTo', returnTo)
@@ -63,12 +73,14 @@ export const adminAuth = {
         const permissions = permissionsFor(user)
         const permission = requiredPermission(request.path)
         if (permission && !permissions[permission]) {
-          authLog('warn', ['ACCESS', 'DENIED'], {
-            path: request.path,
-            permission,
-            userId: user.userId,
-            roleKeys: user.roleKeys
-          })
+          authLog(
+            'warn',
+            'ACCESS',
+            'onPreHandler',
+            'DENIED',
+            { permission, roleKeys: user.roleKeys },
+            request.logger
+          )
           return h.redirect('/access-denied').takeover()
         }
 

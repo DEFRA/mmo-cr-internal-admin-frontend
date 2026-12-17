@@ -6,6 +6,10 @@ import {
   loadVessel,
   vesselPath
 } from '#/server/common/helpers/vessels/vessel-request.js'
+import { logInfo } from '#/server/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'VESSEL-NOTE'
+const LOG_ENTITY = 'VESSEL'
 
 // An empty note is ignored, as on the user profile (validation is TBC)
 export const notesPostController = {
@@ -16,6 +20,14 @@ export const notesPostController = {
     if (!errors && values.note) {
       addVesselNote(vessel, values.note, actor, values.correctionOf)
       saveStore(request, store)
+      logInfo({
+        journey: LOG_JOURNEY,
+        entity: LOG_ENTITY,
+        fn: 'notesPostController',
+        message: 'NOTE-ADDED',
+        data: { isCorrection: Boolean(values.correctionOf) },
+        logger: request.logger
+      })
     }
 
     return h.redirect(vesselPath(vessel.id, '#notes'))

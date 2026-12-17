@@ -1,6 +1,5 @@
 import { config } from '#/config/config.js'
 import { createLogoutUrl } from '#/server/common/helpers/admin-auth/entra.js'
-import { getAdminUser } from '#/server/common/helpers/admin-auth/admin-user.js'
 import {
   authLog,
   providerErrorDetails
@@ -8,6 +7,8 @@ import {
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 
 const SIGNED_OUT_PATH = '/signed-out'
+const SIGN_OUT = 'SIGN-OUT'
+const SUCCESS = 'SUCCESS'
 
 export const signOut = {
   plugin: {
@@ -18,26 +19,27 @@ export const signOut = {
           method: 'POST',
           path: '/sign-out',
           async handler(request, h) {
-            const userId = getAdminUser(request)?.userId ?? null
             request.yar.reset()
 
             if (config.get('authentication.mode') === 'mock') {
-              authLog('info', ['SIGN-OUT', 'SUCCESS'], { mode: 'mock', userId })
+              authLog('info', SIGN_OUT, 'signOut', SUCCESS, { mode: 'mock' })
               return h.redirect(SIGNED_OUT_PATH).code(statusCodes.seeOther)
             }
 
             try {
               const url = await createLogoutUrl()
-              authLog('info', ['SIGN-OUT', 'SUCCESS'], {
-                mode: 'workforce',
-                userId
+              authLog('info', SIGN_OUT, 'signOut', SUCCESS, {
+                mode: 'workforce'
               })
               return h.redirect(url.href).code(statusCodes.seeOther)
             } catch (error) {
-              authLog('error', ['SIGN-OUT', 'LOGOUT-URL', 'FAILURE'], {
-                userId,
-                ...providerErrorDetails(error)
-              })
+              authLog(
+                'error',
+                SIGN_OUT,
+                'signOut',
+                'LOGOUT-URL-FAILURE',
+                providerErrorDetails(error)
+              )
               return h.redirect(SIGNED_OUT_PATH).code(statusCodes.seeOther)
             }
           }

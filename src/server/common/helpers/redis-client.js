@@ -1,6 +1,9 @@
 import { Cluster, Redis } from 'ioredis'
 
-import { createLogger } from './logging/logger.js'
+import { logError, logInfo } from './logging/trace-log.js'
+
+const LOG_JOURNEY = 'SERVICE-LIFECYCLE'
+const LOG_ENTITY = 'REDIS'
 
 /**
  * Setup Redis and provide a redis client
@@ -9,7 +12,6 @@ import { createLogger } from './logging/logger.js'
  * Environments - Elasticache / Redis Cluster with username and password
  */
 export function buildRedisClient(redisConfig) {
-  const logger = createLogger()
   const port = 6379
   const db = 0
   const keyPrefix = redisConfig.keyPrefix
@@ -58,11 +60,22 @@ export function buildRedisClient(redisConfig) {
   }
 
   redisClient.on('connect', () => {
-    logger.info('Connected to Redis server')
+    logInfo({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'buildRedisClient',
+      message: 'CONNECTED'
+    })
   })
 
   redisClient.on('error', (error) => {
-    logger.error(`Redis connection error ${error}`)
+    logError({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'buildRedisClient',
+      message: 'CONNECTION-FAILURE',
+      error
+    })
   })
 
   return redisClient

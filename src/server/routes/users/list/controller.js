@@ -13,6 +13,10 @@ import {
   buildPagination,
   paginate
 } from '#/server/common/helpers/forms/pagination.js'
+import { logDebug } from '#/server/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'ACCOUNT-SEARCH'
+const LOG_ENTITY = 'ACCOUNTS'
 
 const listOf = (values) =>
   Joi.array()
@@ -89,6 +93,14 @@ export const listController = {
       query.page,
       USERS_PAGE_SIZE
     )
+    logDebug({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'listController',
+      message: 'SUCCESS',
+      data: { resultCount: matches.length, page },
+      logger: request.logger
+    })
 
     return h.view('users/list/index', {
       pageTitle: 'Users',

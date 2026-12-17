@@ -96,9 +96,9 @@ describe('Entra authorization callback', () => {
     })
     expect(hasValidAdminSession(request)).toBe(true)
     expect(loggedMessages('info')).toEqual([
-      '[AUTH][SIGN-IN][CALLBACK][RECEIVED][{"hasCode":true,"hasState":true}]',
+      '[AUTH][SIGN-IN][logCallbackReceived][CALLBACK-RECEIVED][{"hasCode":true,"hasState":true}]',
       expect.stringMatching(
-        /^\[AUTH\]\[SIGN-IN\]\[CALLBACK\]\[SUCCESS\]\[\{"userId":"entra-object-id","roleKeys":\["helpline"\],"durationMs":\d+\}\]$/
+        /^\[AUTH\]\[SIGN-IN\]\[authCallback\]\[SUCCESS\]\[\{"roleKeys":\["helpline"\],"durationMs":\d+\}\]$/
       )
     ])
     expect(JSON.stringify(mocks.logger.info.mock.calls)).not.toContain(
@@ -127,11 +127,11 @@ describe('Entra authorization callback', () => {
 
     expect(response.location).toBe('/sign-in?error=1')
     expect(loggedMessages('warn')).toEqual([
-      '[AUTH][SIGN-IN][CALLBACK][RECEIVED][{"hasCode":false,"hasState":false,"oauthError":"invalid_request","aadstsCode":"AADSTS50011"}]'
+      '[AUTH][SIGN-IN][logCallbackReceived][CALLBACK-RECEIVED][{"hasCode":false,"hasState":false,"oauthError":"invalid_request","aadstsCode":"AADSTS50011"}]'
     ])
     expect(loggedMessages('error')).toEqual([
       expect.stringMatching(
-        /^\[AUTH\]\[SIGN-IN\]\[CALLBACK\]\[FAILURE\]\[\{"errorName":"Error","reason":"provider_or_protocol_error","oauthError":"invalid_request","aadstsCode":"AADSTS50011","durationMs":\d+\}\]$/
+        /^\[AUTH\]\[SIGN-IN\]\[authCallback\]\[FAILURE\]\[\{"errorType":"Error","reason":"provider_or_protocol_error","oauthError":"invalid_request","aadstsCode":"AADSTS50011","durationMs":\d+\}\]$/
       )
     ])
   })
@@ -148,7 +148,7 @@ describe('Entra authorization callback', () => {
     expect(response.location).toBe('/sign-in?error=1')
     expect(loggedMessages('error')).toEqual([
       expect.stringContaining(
-        '[AUTH][SIGN-IN][CALLBACK][FAILURE][{"errorName":"Error","reason":"provider_or_protocol_error"'
+        '[AUTH][SIGN-IN][authCallback][FAILURE][{"errorType":"Error","reason":"provider_or_protocol_error"'
       )
     ])
     expect(JSON.stringify(mocks.logger.error.mock.calls)).not.toContain(
@@ -192,7 +192,7 @@ describe('Entra authorization callback', () => {
     expect(response.location).toBe('/access-denied')
     expect(loggedMessages('warn')).toEqual([
       expect.stringMatching(
-        /^\[AUTH\]\[SIGN-IN\]\[ROLES\]\[DENIED\]\[\{"reason":"unrecognised_role","roleValues":\["Other\.App\.Role"\],"durationMs":\d+\}\]$/
+        /^\[AUTH\]\[SIGN-IN\]\[authCallback\]\[ROLES-DENIED\]\[\{"reason":"unrecognised_role","roleValues":\["Other\.App\.Role"\],"durationMs":\d+\}\]$/
       )
     ])
     expect(getAdminUser(request)).toBeNull()
@@ -212,7 +212,7 @@ describe('Entra authorization callback', () => {
     await authCallbackController.handler(request, createResponseHarness())
 
     expect(loggedMessages('warn')).toContain(
-      '[AUTH][SIGN-IN][ROLES][IGNORED][{"roleValues":["Other.App.Role"]}]'
+      '[AUTH][SIGN-IN][logIgnoredRoles][ROLES-IGNORED][{"roleValues":["Other.App.Role"]}]'
     )
   })
 
@@ -245,7 +245,7 @@ describe('Entra authorization callback', () => {
     )
     expect(loggedMessages('error')).toEqual([
       expect.stringMatching(
-        /^\[AUTH\]\[SIGN-IN\]\[START\]\[FAILURE\]\[\{"errorName":"Error","durationMs":\d+\}\]$/
+        /^\[AUTH\]\[SIGN-IN\]\[authStart\]\[FAILURE\]\[\{"errorType":"Error","durationMs":\d+\}\]$/
       )
     ])
   })
