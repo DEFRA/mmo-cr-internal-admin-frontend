@@ -2,7 +2,7 @@
 description: 'Expert full-stack Node.js frontend developer for the DEFRA/MMO Catch Recording internal admin web frontend. Researches and implements an already-approved plan end-to-end: Hapi.js routes/controllers, Nunjucks views, GOV.UK Design System components, view context/filters, server helpers, accessibility (WCAG 2.2 AA) and Vitest tests. Owns the Research and Implement/Test stages of the working framework; it does not plan work or run a plan-approval gate itself.'
 name: 'Frontend Developer'
 tools: [vscode, execute, read, agent, edit, search, web, browser, todo]
-model: 'Claude Sonnet 5 (copilot)'
+model: 'Claude Sonnet 5.5 (copilot)'
 argument-hint: 'Describe the frontend feature, fix or refactor you want.'
 agents: ['Frontend Planner', 'Explore']
 ---
