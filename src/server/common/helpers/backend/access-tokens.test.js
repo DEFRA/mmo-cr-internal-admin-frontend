@@ -51,23 +51,23 @@ describe('Staff access tokens', () => {
       refreshToken: 'refresh-1'
     })
     mocks.refreshAccessToken.mockResolvedValue({
-      accessToken: 'crs-token',
+      accessToken: 'other-token',
       expiresAt: inOneHour(),
       refreshToken: 'refresh-2'
     })
 
-    expect(await getAccessToken(request, 'api://crs/.default')).toBe(
-      'crs-token'
+    expect(await getAccessToken(request, 'api://other/.default')).toBe(
+      'other-token'
     )
     expect(mocks.refreshAccessToken).toHaveBeenCalledWith(
       'refresh-1',
-      'api://crs/.default'
+      'api://other/.default'
     )
     expect(request.session.get('backendTokens')).toMatchObject({
       refreshToken: 'refresh-2',
       accessTokens: {
         'api://rds/.default': { accessToken: 'rds-token' },
-        'api://crs/.default': { accessToken: 'crs-token' }
+        'api://other/.default': { accessToken: 'other-token' }
       }
     })
   })

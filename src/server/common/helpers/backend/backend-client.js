@@ -11,8 +11,7 @@ import { BACKEND_SERVICES, backendService } from './services.js'
 
 const LOG_JOURNEY = 'BACKEND-API'
 const LOG_ENTITIES = {
-  referenceData: 'REFERENCE-DATA',
-  catchRecording: 'CATCH-RECORDING'
+  referenceData: 'REFERENCE-DATA'
 }
 const METHOD = 'GET'
 
@@ -69,8 +68,7 @@ function logCall(level, request, call, message, details = {}) {
 async function errorCode(response) {
   try {
     const body = await response.json()
-    // Reference Data Service: { error: { code } }; Catch Recording: { code }
-    return body?.error?.code ?? body?.code ?? null
+    return body?.error?.code ?? null
   } catch {
     return null
   }

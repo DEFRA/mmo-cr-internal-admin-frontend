@@ -100,24 +100,12 @@ describe('Backend API client', () => {
     }
   )
 
-  test('reads the Catch Recording error code and tolerates a body that is not JSON', async () => {
-    config.set('backendServices.catchRecording.url', 'https://backend.test/crs')
-    config.set('backendServices.catchRecording.scope', 'api://crs/.default')
-    fetchMock
-      .mockResolvedValueOnce(json({ code: 'SEARCH_TERM_TOO_SHORT' }, 400))
-      .mockResolvedValueOnce(new Response('<html>', { status: 400 }))
+  test('tolerates an error body that is not JSON', async () => {
+    fetchMock.mockResolvedValue(new Response('<html>', { status: 400 }))
 
-    try {
-      await expect(
-        getJson({}, 'catchRecording', '/v1/admin/catch-records')
-      ).rejects.toMatchObject({ data: { code: 'SEARCH_TERM_TOO_SHORT' } })
-      await expect(
-        getJson({}, 'catchRecording', '/v1/admin/catch-records')
-      ).rejects.toMatchObject({ data: { status: 400, code: null } })
-    } finally {
-      config.set('backendServices.catchRecording.url', null)
-      config.set('backendServices.catchRecording.scope', null)
-    }
+    await expect(
+      getJson({}, 'referenceData', '/vessels')
+    ).rejects.toMatchObject({ data: { status: 400, code: null } })
   })
 
   test('treats an unreadable success body as the service being unavailable', async () => {

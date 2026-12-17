@@ -234,27 +234,11 @@ export const config = convict({
         env: 'REFERENCE_DATA_SERVICE_URL'
       },
       scope: {
-        doc: 'Entra scope for staff access tokens accepted by the Reference Data Service, e.g. api://<app-id>/.default',
+        doc: 'Entra scope for staff access tokens accepted by the Reference Data Service, e.g. <app-client-id>/.default',
         format: String,
         nullable: true,
         default: null,
         env: 'REFERENCE_DATA_SERVICE_SCOPE'
-      }
-    },
-    catchRecording: {
-      url: {
-        doc: 'Catch Recording Service base URL; vessel fishing trips use mock data while this or its scope is unset',
-        format: String,
-        nullable: true,
-        default: null,
-        env: 'CATCH_RECORDING_SERVICE_URL'
-      },
-      scope: {
-        doc: 'Entra scope for staff access tokens accepted by the Catch Recording Service admin API',
-        format: String,
-        nullable: true,
-        default: null,
-        env: 'CATCH_RECORDING_SERVICE_SCOPE'
       }
     }
   },

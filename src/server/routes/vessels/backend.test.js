@@ -43,7 +43,7 @@ const json = (body, status = 200) =>
     headers: { 'content-type': 'application/json' }
   })
 
-// Stub of the two backend services, routed by path
+// Stub of the Reference Data Service, routed by path
 function backend(url) {
   const { pathname, searchParams } = new URL(url)
   if (pathname.endsWith(`/vessels/${VESSEL_ID}`)) {
@@ -60,22 +60,6 @@ function backend(url) {
   if (pathname.endsWith('/vessels')) {
     return json({ total: 1, offset: 0, limit: 10, items: [achilles] })
   }
-  if (pathname.endsWith('/v1/admin/catch-records')) {
-    return json({
-      page: 1,
-      pageSize: 10,
-      totalItems: 1,
-      totalPages: 1,
-      items: [
-        {
-          reference: 'GBR-PH1234-171226-114857',
-          tripEndDate: '2026-12-17',
-          createdBy: { displayName: 'John Smith' },
-          displayStatus: 'late'
-        }
-      ]
-    })
-  }
   return json({ error: { code: 'route_not_found' } }, 404)
 }
 
@@ -84,7 +68,7 @@ const rows = ($, testId) =>
     .map((_i, el) => $(el).text().replace(/\s+/g, ' ').trim())
     .get()
 
-describe('#vessels with the backend services', () => {
+describe('#vessels with the Reference Data Service', () => {
   let server
   let agent
   let fetchMock
@@ -99,8 +83,6 @@ describe('#vessels with the backend services', () => {
     config.set('authentication.mode', 'workforce')
     config.set('backendServices.referenceData.url', 'https://backend.test/rds')
     config.set('backendServices.referenceData.scope', 'api://rds/.default')
-    config.set('backendServices.catchRecording.url', 'https://backend.test/crs')
-    config.set('backendServices.catchRecording.scope', 'api://crs/.default')
     fetchMock = vi.fn(async (url) => backend(url))
     vi.stubGlobal('fetch', fetchMock)
   })
@@ -108,10 +90,8 @@ describe('#vessels with the backend services', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     config.set('authentication.mode', 'mock')
-    for (const service of ['referenceData', 'catchRecording']) {
-      config.set(`backendServices.${service}.url`, null)
-      config.set(`backendServices.${service}.scope`, null)
-    }
+    config.set('backendServices.referenceData.url', null)
+    config.set('backendServices.referenceData.scope', null)
   })
 
   afterAll(async () => {
@@ -131,7 +111,7 @@ describe('#vessels with the backend services', () => {
     )
   })
 
-  test('Should show vessel details and its submitted fishing trips', async () => {
+  test('Should show the Reference Data Service vessel details', async () => {
     const { result, statusCode } = await agent.get(`/vessels/${VESSEL_ID}`)
     const $ = load(result)
 
@@ -141,7 +121,7 @@ describe('#vessels with the backend services', () => {
       'Achilles'
     )
     expect(rows($, 'vessel-trips')).toEqual([
-      '17 December 2026 GBR-PH1234-171226-114857 John Smith Late'
+      'No fishing trips recorded for Achilles.'
     ])
     expect(rows($, 'vessel-users')).toEqual([
       'No users are linked to this vessel.'

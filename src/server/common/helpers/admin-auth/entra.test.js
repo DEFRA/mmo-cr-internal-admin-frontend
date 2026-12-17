@@ -141,23 +141,23 @@ describe('Entra authentication', () => {
 
   test('refreshes a staff access token for another API scope', async () => {
     oidcMocks.refreshTokenGrant.mockResolvedValue({
-      access_token: 'crs-token',
+      access_token: 'other-token',
       expires_in: 3600
     })
 
     const tokenSet = await refreshAccessToken(
       'refresh-token',
-      'api://crs/.default'
+      'api://other/.default'
     )
 
     expect(oidcMocks.refreshTokenGrant).toHaveBeenCalledWith(
       { issuer: 'workforce-tenant' },
       'refresh-token',
-      { scope: 'api://crs/.default offline_access' }
+      { scope: 'api://other/.default offline_access' }
     )
     expect(tokenSet).toMatchObject({
-      scope: 'api://crs/.default',
-      accessToken: 'crs-token',
+      scope: 'api://other/.default',
+      accessToken: 'other-token',
       refreshToken: null
     })
   })
@@ -166,7 +166,7 @@ describe('Entra authentication', () => {
     oidcMocks.refreshTokenGrant.mockResolvedValue({ expires_in: 3600 })
 
     await expect(
-      refreshAccessToken('refresh-token', 'api://crs/.default')
+      refreshAccessToken('refresh-token', 'api://other/.default')
     ).rejects.toMatchObject({ reason: 'missing_access_token' })
   })
 
@@ -188,10 +188,12 @@ describe('Entra authentication', () => {
     await createAuthorizationUrl(request)
     const withoutToken = await completeAuthorization(request)
 
-    oidcMocks.refreshTokenGrant.mockResolvedValue({ access_token: 'crs-token' })
+    oidcMocks.refreshTokenGrant.mockResolvedValue({
+      access_token: 'other-token'
+    })
     const refreshed = await refreshAccessToken(
       'refresh-token',
-      'api://crs/.default'
+      'api://other/.default'
     )
 
     expect(withoutToken.tokenSet).toBeNull()

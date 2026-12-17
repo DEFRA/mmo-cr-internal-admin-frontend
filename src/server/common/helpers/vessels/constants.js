@@ -11,4 +11,3 @@ export const TRIP_STATUSES = [
 
 export const VESSELS_PAGE_SIZE = 10
 export const VESSEL_HISTORY_PAGE_SIZE = 5
-export const VESSEL_TRIPS_PAGE_SIZE = 10
