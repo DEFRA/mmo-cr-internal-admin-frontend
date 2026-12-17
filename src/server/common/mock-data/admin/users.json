@@ -272,7 +272,6 @@
   {
     "id": "1234",
     "fullName": "John Smith",
-    "legacyProfile": true,
     "email": "John.Smith@email.com",
     "telephone": "1234567890",
     "address": {
@@ -378,12 +377,13 @@
     "id": "1239",
     "fullName": "Alice Wilson",
     "email": "Alice.Wilson@email.com",
-    "telephone": "",
+    "telephone": "7700900101",
     "address": {
-      "line1": "",
-      "line2": "",
-      "town": "",
-      "postcode": ""
+      "line1": "2 Example Street",
+      "line2": "Newlyn",
+      "town": "Penzance",
+      "county": "Cornwall",
+      "postcode": "TR18 5AA"
     },
     "administration": "England",
     "status": "accepted",
