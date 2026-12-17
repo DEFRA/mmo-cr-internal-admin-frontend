@@ -20,6 +20,10 @@ import {
   paginate
 } from '#/server/common/helpers/forms/pagination.js'
 import { listHref } from '#/server/common/helpers/search-state.js'
+import { logDebug } from '#/server/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'VESSEL-VIEW'
+const LOG_ENTITY = 'VESSEL'
 
 const datePart = Joi.string().trim().allow('').max(4).default('')
 
@@ -102,6 +106,15 @@ export const profileController = {
       },
       query['trips-page']
     )
+
+    logDebug({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'profileController',
+      message: 'VIEWED',
+      data: { tripCount: trips.length },
+      logger: request.logger
+    })
 
     const history = paginate(
       vessel.history,

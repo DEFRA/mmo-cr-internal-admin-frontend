@@ -6,6 +6,10 @@ import {
 } from '#/server/common/helpers/admin-store/admin-store.js'
 import { flashBanner, takeBanner } from '#/server/common/helpers/banner.js'
 import { validateForm } from '#/server/common/helpers/forms/validation.js'
+import { logInfo } from '#/server/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'SERVICE-MESSAGE'
+const LOG_ENTITY = 'BANNER'
 
 const PATH = '/banner-message'
 
@@ -37,6 +41,13 @@ export const saveBannerMessageController = {
       const store = getStore(request)
       store.serviceMessage = { current: text, lastSaved: text }
       saveStore(request, store)
+      logInfo({
+        journey: LOG_JOURNEY,
+        entity: LOG_ENTITY,
+        fn: 'saveBannerMessageController',
+        message: 'UPDATED',
+        logger: request.logger
+      })
       flashBanner(request, {
         title: 'Service message updated',
         classes: 'app-success-banner--padded'

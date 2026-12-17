@@ -1,5 +1,9 @@
+import { logError, logWarn } from './logging/trace-log.js'
 import { statusCodes } from '../constants/status-codes.js'
 import { needsReauthentication } from './backend/access-tokens.js'
+
+const LOG_JOURNEY = 'REQUEST-HANDLING'
+const LOG_ENTITY = 'ERROR-PAGE'
 
 function statusCodeMessage(statusCode) {
   switch (statusCode) {
@@ -32,7 +36,24 @@ export function catchAll(request, h) {
   const errorMessage = statusCodeMessage(statusCode)
 
   if (statusCode >= statusCodes.internalServerError) {
-    request.logger.error(response?.stack)
+    logError({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'catchAll',
+      message: 'FAILURE',
+      error: response,
+      data: { statusCode },
+      logger: request.logger
+    })
+  } else {
+    logWarn({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'catchAll',
+      message: 'CLIENT-ERROR',
+      data: { statusCode },
+      logger: request.logger
+    })
   }
 
   return h

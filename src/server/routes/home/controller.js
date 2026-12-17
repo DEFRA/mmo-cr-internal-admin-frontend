@@ -5,6 +5,10 @@ import {
 import { permissionsFor } from '#/server/common/helpers/admin-auth/permissions.js'
 import { resetStore } from '#/server/common/helpers/admin-store/admin-store.js'
 import { config } from '#/config/config.js'
+import { logInfo } from '#/server/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'SESSION-DATA'
+const LOG_ENTITY = 'MOCK-DATA'
 
 const sections = [
   {
@@ -73,6 +77,13 @@ export const homeController = {
 export const clearDataController = {
   handler(request, h) {
     resetStore(request)
+    logInfo({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'clearDataController',
+      message: 'RESET',
+      logger: request.logger
+    })
     return h.redirect('/')
   }
 }

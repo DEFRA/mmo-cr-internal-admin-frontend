@@ -20,6 +20,11 @@ import {
   loadVessel,
   vesselPath
 } from '#/server/common/helpers/vessels/vessel-request.js'
+import { logInfo, logWarn } from '#/server/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'VESSEL-LINKING'
+const LOG_ENTITY = 'VESSEL-ACCOUNTS'
+const VALIDATION_FAILED = 'VALIDATION-FAILED'
 
 const backLink = (vessel) => ({
   text: `Back to ${vessel.name}`,
@@ -80,6 +85,13 @@ export const addUserPostController = {
     )
 
     if (errors) {
+      logWarn({
+        journey: LOG_JOURNEY,
+        entity: LOG_ENTITY,
+        fn: 'addUserPostController',
+        message: VALIDATION_FAILED,
+        logger: request.logger
+      })
       return h.view(
         'vessels/users/add',
         addViewModel(request, store, vessel, {
@@ -94,6 +106,14 @@ export const addUserPostController = {
     const role = roles.includes(values.role) ? values.role : roles[0]
     addVesselToUser(store, user, vessel.id, role, actor)
     saveStore(request, store)
+    logInfo({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'addUserPostController',
+      message: 'LINKED',
+      data: { role },
+      logger: request.logger
+    })
     flashBanner(request, {
       title: 'User added to vessel',
       text: `${user.fullName} is now linked to ${vessel.name} as ${role}.`
@@ -133,6 +153,13 @@ export const removeUserPostController = {
     )
 
     if (errors) {
+      logWarn({
+        journey: LOG_JOURNEY,
+        entity: LOG_ENTITY,
+        fn: 'removeUserPostController',
+        message: VALIDATION_FAILED,
+        logger: request.logger
+      })
       return h.view(
         'vessels/users/remove',
         removeViewModel(request, store, vessel, {
@@ -145,6 +172,13 @@ export const removeUserPostController = {
     const user = findUser(store, values['user-id'])
     removeVesselFromUser(store, user, vessel.id, actor)
     saveStore(request, store)
+    logInfo({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'removeUserPostController',
+      message: 'UNLINKED',
+      logger: request.logger
+    })
     flashBanner(request, {
       title: 'User removed from vessel',
       text: `${user.fullName} is no longer linked to ${vessel.name}. Their user account has not been deleted.`

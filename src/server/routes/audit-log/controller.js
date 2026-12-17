@@ -13,6 +13,10 @@ import {
   buildPagination,
   paginate
 } from '#/server/common/helpers/forms/pagination.js'
+import { logDebug } from '#/server/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'AUDIT-LOG-SEARCH'
+const LOG_ENTITY = 'AUDIT-LOG'
 
 const text = Joi.string().trim().allow('').max(100).default('')
 const datePart = Joi.string().trim().allow('').max(4).default('')
@@ -73,17 +77,26 @@ export const listController = {
     const store = getStore(request)
     const from = dateFrom(query, 'date-from')
     const to = dateFrom(query, 'date-to')
+    const matches = searchAuditEntries(allAuditEntries(), {
+      s: query.s,
+      from,
+      to,
+      performedBy: query['performed-by'],
+      recordType: query['record-type']
+    })
     const { items, page, totalPages } = paginate(
-      searchAuditEntries(allAuditEntries(), {
-        s: query.s,
-        from,
-        to,
-        performedBy: query['performed-by'],
-        recordType: query['record-type']
-      }),
+      matches,
       query.page,
       AUDIT_LOG_PAGE_SIZE
     )
+    logDebug({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'listController',
+      message: 'SUCCESS',
+      data: { resultCount: matches.length, page },
+      logger: request.logger
+    })
 
     return h.view('audit-log/index', {
       pageTitle: 'Audit log',

@@ -23,6 +23,8 @@ import {
 } from '#/server/common/helpers/admin-auth/auth-log.js'
 
 const VIEW = 'sign-in/index'
+const SIGN_IN = 'SIGN-IN'
+const FAILURE = 'FAILURE'
 const ROLE_FAILURES = new Set([
   'missing_or_ambiguous_role',
   'unrecognised_role'
@@ -43,19 +45,25 @@ function seeOther(h, location) {
 
 function logIgnoredRoles(roleValues) {
   if (roleValues?.length) {
-    authLog('warn', ['SIGN-IN', 'ROLES', 'IGNORED'], { roleValues })
+    authLog('warn', SIGN_IN, 'logIgnoredRoles', 'ROLES-IGNORED', { roleValues })
   }
 }
 
 // Logs what Entra sent back without the authorization code or state values.
 function logCallbackReceived(query = {}) {
   const oauthError = safeText(query.error)
-  authLog(query.error ? 'warn' : 'info', ['SIGN-IN', 'CALLBACK', 'RECEIVED'], {
-    hasCode: Boolean(query.code),
-    hasState: Boolean(query.state),
-    oauthError,
-    aadstsCode: aadstsCode(query.error_description)
-  })
+  authLog(
+    query.error ? 'warn' : 'info',
+    SIGN_IN,
+    'logCallbackReceived',
+    'CALLBACK-RECEIVED',
+    {
+      hasCode: Boolean(query.code),
+      hasState: Boolean(query.state),
+      oauthError,
+      aadstsCode: aadstsCode(query.error_description)
+    }
+  )
 }
 
 const required = (message) =>
@@ -103,7 +111,7 @@ export const signInPostController = {
     }
 
     signIn(request)
-    authLog('info', ['SIGN-IN', 'MOCK', 'SUCCESS'])
+    authLog('info', SIGN_IN, 'signInPost', 'MOCK-SUCCESS')
     return h.redirect('/')
   }
 }
@@ -113,13 +121,12 @@ export const authStartController = {
     const startedAt = Date.now()
     try {
       const url = await createAuthorizationUrl(request)
-      authLog('info', ['SIGN-IN', 'START', 'REDIRECT'], {
-        redirectUri: url.searchParams.get('redirect_uri'),
+      authLog('info', SIGN_IN, 'authStart', 'REDIRECT', {
         durationMs: durationSince(startedAt)
       })
       return noStore(h.redirect(url.href))
     } catch (error) {
-      authLog('error', ['SIGN-IN', 'START', 'FAILURE'], {
+      authLog('error', SIGN_IN, 'authStart', FAILURE, {
         ...providerErrorDetails(error),
         durationMs: durationSince(startedAt)
       })
@@ -156,7 +163,7 @@ export const authCallbackController = {
           : 'provider_or_protocol_error'
 
       if (ROLE_FAILURES.has(reason)) {
-        authLog('warn', ['SIGN-IN', 'ROLES', 'DENIED'], {
+        authLog('warn', SIGN_IN, 'authCallback', 'ROLES-DENIED', {
           reason,
           roleValues: error.roleValues ?? [],
           durationMs: durationSince(startedAt)
@@ -164,7 +171,7 @@ export const authCallbackController = {
         return seeOther(h, '/access-denied')
       }
 
-      authLog('error', ['SIGN-IN', 'CALLBACK', 'FAILURE'], {
+      authLog('error', SIGN_IN, 'authCallback', FAILURE, {
         ...providerErrorDetails(error),
         reason,
         failedChecks: error.failedChecks,

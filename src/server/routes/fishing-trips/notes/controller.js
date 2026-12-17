@@ -6,6 +6,10 @@ import {
   loadTrip,
   tripPath
 } from '#/server/common/helpers/trips/trip-request.js'
+import { logInfo } from '#/server/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'CATCH-RECORD-NOTE'
+const LOG_ENTITY = 'FISHING-TRIP'
 
 // An empty note is ignored, as on the user and vessel profiles (validation is TBC)
 export const notesPostController = {
@@ -16,6 +20,15 @@ export const notesPostController = {
     if (!errors && values.note) {
       addTripNote(trip, values.note, actor, values.correctionOf)
       saveStore(request, store)
+      logInfo({
+        journey: LOG_JOURNEY,
+        reference: trip.tripId,
+        entity: LOG_ENTITY,
+        fn: 'notesPostController',
+        message: 'NOTE-ADDED',
+        data: { isCorrection: Boolean(values.correctionOf) },
+        logger: request.logger
+      })
     }
 
     return h.redirect(tripPath(trip.tripId, '#notes'))

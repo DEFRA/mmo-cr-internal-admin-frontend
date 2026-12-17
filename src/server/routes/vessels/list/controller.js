@@ -85,6 +85,14 @@ export const listController = {
       searchFilters(query),
       query.page
     )
+    logDebug({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'listController',
+      message: 'SUCCESS',
+      data: { resultCount: vessels.length, page },
+      logger: request.logger
+    })
 
     return h.view('vessels/list/index', {
       pageTitle: 'Vessels',

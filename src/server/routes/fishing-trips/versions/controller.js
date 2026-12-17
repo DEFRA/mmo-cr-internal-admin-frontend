@@ -2,11 +2,24 @@ import {
   loadTrip,
   tripPath
 } from '#/server/common/helpers/trips/trip-request.js'
+import { logDebug } from '#/server/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'CATCH-RECORD-VIEW'
+const LOG_ENTITY = 'FISHING-TRIP-VERSIONS'
 
 export const versionsController = {
   handler(request, h) {
     const { trip } = loadTrip(request)
     const latest = trip.amendments.at(-1)
+    logDebug({
+      journey: LOG_JOURNEY,
+      reference: trip.tripId,
+      entity: LOG_ENTITY,
+      fn: 'versionsController',
+      message: 'VIEWED',
+      data: { amendmentCount: trip.amendments.length },
+      logger: request.logger
+    })
 
     const versions = [
       ...trip.amendments

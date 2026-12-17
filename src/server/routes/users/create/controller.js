@@ -11,6 +11,10 @@ import {
   USER_FIELD_ORDER,
   userDetailsSchema
 } from '#/server/common/helpers/users/schemas.js'
+import { logInfo, logWarn } from '#/server/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'ACCOUNT-MANAGEMENT'
+const LOG_ENTITY = 'ACCOUNTS'
 
 const VIEW = 'users/create/index'
 const viewModel = (extra = {}) => ({
@@ -36,12 +40,26 @@ export const createPostController = {
     )
 
     if (errors) {
+      logWarn({
+        journey: LOG_JOURNEY,
+        entity: LOG_ENTITY,
+        fn: 'createPostController',
+        message: 'VALIDATION-FAILED',
+        logger: request.logger
+      })
       return h.view(VIEW, viewModel({ values: request.payload, ...errors }))
     }
 
     const store = getStore(request)
     const user = createUser(store, values, getAdminUser(request))
     saveStore(request, store)
+    logInfo({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'createPostController',
+      message: 'CREATED',
+      logger: request.logger
+    })
 
     return h.redirect(`/users/create/confirmation/${user.id}`)
   }
