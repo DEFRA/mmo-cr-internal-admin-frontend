@@ -45,7 +45,9 @@ function seeOther(h, location) {
 
 function logIgnoredRoles(roleValues) {
   if (roleValues?.length) {
-    authLog('warn', SIGN_IN, 'logIgnoredRoles', 'ROLES-IGNORED', { roleValues })
+    authLog('warn', SIGN_IN, 'logIgnoredRoles', 'ROLES-IGNORED', {
+      ignoredRoleCount: roleValues.length
+    })
   }
 }
 
@@ -111,7 +113,14 @@ export const signInPostController = {
     }
 
     signIn(request)
-    authLog('info', SIGN_IN, 'signInPost', 'MOCK-SUCCESS')
+    authLog(
+      'info',
+      SIGN_IN,
+      'signInPost',
+      'MOCK-SUCCESS',
+      undefined,
+      request.logger
+    )
     return h.redirect('/')
   }
 }
@@ -164,7 +173,7 @@ export const authCallbackController = {
       if (ROLE_FAILURES.has(reason)) {
         authLog('warn', SIGN_IN, 'authCallback', 'ROLES-DENIED', {
           reason,
-          roleValues: error.roleValues ?? [],
+          roleCount: error.roleValues?.length ?? 0,
           durationMs: durationSince(startedAt)
         })
         return seeOther(h, '/access-denied')

@@ -103,16 +103,22 @@ async function clientConfiguration() {
   return clientConfigurationPromise
 }
 
+function configError(reason, message) {
+  return Object.defineProperty(new Error(message), 'configReason', {
+    value: reason,
+    enumerable: false
+  })
+}
+
 export function assertAuthenticationConfiguration() {
   const mode = config.get('authentication.mode')
   try {
     validateAuthenticationConfiguration(mode)
   } catch (error) {
-    // Validation messages name settings only; they never contain their values.
-    // The setting name is shortened so CDP does not mask the message (ADR 0004).
+    // Only a fixed reason code is logged, never the error message.
     authLog('error', CONFIG, 'assertAuthenticationConfiguration', FAILURE, {
       mode,
-      message: error.message.replaceAll('PASSWORD', 'PASSWD')
+      reason: error.configReason ?? 'invalid_configuration'
     })
     throw error
   }
@@ -142,7 +148,8 @@ function validateAuthenticationConfiguration(mode) {
       process.env.AWS_EMF_ENVIRONMENT === 'Local' ||
       process.env.NODE_ENV === undefined
     if (!isLocal) {
-      throw new Error(
+      throw configError(
+        'mock_mode_not_permitted',
         'Mock authentication is only permitted locally or in tests'
       )
     }
@@ -160,16 +167,25 @@ function validateAuthenticationConfiguration(mode) {
     .map(([name]) => name)
 
   if (missing.length) {
-    throw new Error(`Entra authentication is missing: ${missing.join(', ')}`)
+    throw configError(
+      'missing_entra_settings',
+      `Entra authentication is missing: ${missing.join(', ')}`
+    )
   }
 
   assertSessionSecurity()
 
   if (!GUID_PATTERN.test(settings.tenantId)) {
-    throw new Error('ENTRA_TENANT_ID must be a GUID')
+    throw configError(
+      'invalid_entra_settings',
+      'ENTRA_TENANT_ID must be a GUID'
+    )
   }
   if (!GUID_PATTERN.test(settings.clientId)) {
-    throw new Error('ENTRA_CLIENT_ID must be a GUID')
+    throw configError(
+      'invalid_entra_settings',
+      'ENTRA_CLIENT_ID must be a GUID'
+    )
   }
 
   const callback = registeredUri(
@@ -183,7 +199,10 @@ function validateAuthenticationConfiguration(mode) {
       settings.postLogoutRedirectUri
     )
     if (callback.origin !== postLogout.origin) {
-      throw new Error('Entra redirect URIs must share the same origin')
+      throw configError(
+        'invalid_redirect_uri',
+        'Entra redirect URIs must share the same origin'
+      )
     }
   }
 }
@@ -194,13 +213,17 @@ function assertSessionSecurity() {
     sessionPassword.length < MIN_SESSION_PASSWORD_LENGTH ||
     sessionPassword === DEFAULT_SESSION_PASSWORD
   ) {
-    throw new Error(
+    throw configError(
+      'insecure_session_cookie_secret',
       'SESSION_COOKIE_PASSWORD must be a unique secret of at least 32 characters'
     )
   }
 
   if (config.get('isProduction') && !config.get('session.cookie.secure')) {
-    throw new Error('SESSION_COOKIE_SECURE must be enabled in production')
+    throw configError(
+      'insecure_session_cookie_flag',
+      'SESSION_COOKIE_SECURE must be enabled in production'
+    )
   }
 }
 
@@ -231,12 +254,18 @@ function registeredUri(name, value, expectedPath) {
   const requirement = expectedPath ? ` ending in ${expectedPath}` : ''
   const url = parseUrl(value)
   if (!url) {
-    throw new Error(`${name} must be an absolute URL${requirement}`)
+    throw configError(
+      'invalid_redirect_uri',
+      `${name} must be an absolute URL${requirement}`
+    )
   }
 
   const wrongPath = Boolean(expectedPath) && url.pathname !== expectedPath
   if (!hasAllowedProtocol(url) || hasExtraUrlParts(url) || wrongPath) {
-    throw new Error(`${name} must be a secure URL${requirement}`)
+    throw configError(
+      'invalid_redirect_uri',
+      `${name} must be a secure URL${requirement}`
+    )
   }
 
   return url

@@ -3,6 +3,7 @@ import { load } from 'cheerio'
 import { createServer } from '#/server/server.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 import { createAgent } from '#/test-helpers/admin-agent.js'
+import { signInPostController } from './controller.js'
 
 describe('#signIn', () => {
   let server
@@ -75,5 +76,24 @@ describe('#signIn', () => {
     const { headers } = await agent.get('/sign-in')
 
     expect(headers.location).toBe('/')
+  })
+
+  test('Should log the mock sign-in with the request logger', () => {
+    const store = new Map()
+    const request = {
+      payload: { email: 'someone@example.test', password: 'anything' },
+      logger: { info: vi.fn() },
+      yar: {
+        reset: () => store.clear(),
+        set: (key, value) => store.set(key, value),
+        get: (key) => store.get(key)
+      }
+    }
+
+    signInPostController.handler(request, { redirect: (to) => to })
+
+    expect(request.logger.info).toHaveBeenCalledWith(
+      '[AUTH][SIGN-IN][signInPost][MOCK-SUCCESS]'
+    )
   })
 })

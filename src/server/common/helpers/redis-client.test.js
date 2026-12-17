@@ -5,13 +5,29 @@ import { Cluster, Redis } from 'ioredis'
 import { config } from '#/config/config.js'
 import { buildRedisClient } from './redis-client.js'
 
+const mocks = vi.hoisted(() => ({
+  handlers: {},
+  logger: { info: vi.fn(), error: vi.fn() }
+}))
+
+vi.mock('#/server/common/helpers/logging/logger.js', () => ({
+  createLogger: () => mocks.logger
+}))
+
+const mockClient = () => ({
+  on: (event, handler) => {
+    mocks.handlers[event] = handler
+    return {}
+  }
+})
+
 vi.mock('ioredis', () => ({
   ...vi.importActual('ioredis'),
   Cluster: vi.fn(function () {
-    return { on: () => ({}) }
+    return mockClient()
   }),
   Redis: vi.fn(function () {
-    return { on: () => ({}) }
+    return mockClient()
   })
 }))
 
@@ -58,6 +74,29 @@ describe('#buildRedisClient', () => {
           },
           slotsRefreshTimeout: 10000
         }
+      )
+    })
+  })
+
+  describe('When Redis connection events occur', () => {
+    beforeEach(() => {
+      buildRedisClient(config.get('redis'))
+    })
+
+    test('Should log a connection', () => {
+      mocks.handlers.connect()
+
+      expect(mocks.logger.info).toHaveBeenCalledWith(
+        '[SERVICE-LIFECYCLE][REDIS][buildRedisClient][CONNECTED]'
+      )
+    })
+
+    test('Should log a connection failure with the error', () => {
+      mocks.handlers.error(new Error('ECONNREFUSED'))
+
+      expect(mocks.logger.error).toHaveBeenCalledWith(
+        { err: expect.any(Error) },
+        '[SERVICE-LIFECYCLE][REDIS][buildRedisClient][CONNECTION-FAILURE][Error][ECONNREFUSED]'
       )
     })
   })

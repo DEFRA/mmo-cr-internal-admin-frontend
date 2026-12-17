@@ -192,9 +192,12 @@ describe('Entra authorization callback', () => {
     expect(response.location).toBe('/access-denied')
     expect(loggedMessages('warn')).toEqual([
       expect.stringMatching(
-        /^\[AUTH\]\[SIGN-IN\]\[authCallback\]\[ROLES-DENIED\]\[\{"reason":"unrecognised_role","roleValues":\["Other\.App\.Role"\],"durationMs":\d+\}\]$/
+        /^\[AUTH\]\[SIGN-IN\]\[authCallback\]\[ROLES-DENIED\]\[\{"reason":"unrecognised_role","roleCount":1,"durationMs":\d+\}\]$/
       )
     ])
+    expect(JSON.stringify(mocks.logger.warn.mock.calls)).not.toContain(
+      'Other.App.Role'
+    )
     expect(getAdminUser(request)).toBeNull()
   })
 
@@ -212,7 +215,10 @@ describe('Entra authorization callback', () => {
     await authCallbackController.handler(request, createResponseHarness())
 
     expect(loggedMessages('warn')).toContain(
-      '[AUTH][SIGN-IN][logIgnoredRoles][ROLES-IGNORED][{"roleValues":["Other.App.Role"]}]'
+      '[AUTH][SIGN-IN][logIgnoredRoles][ROLES-IGNORED][{"ignoredRoleCount":1}]'
+    )
+    expect(JSON.stringify(mocks.logger.warn.mock.calls)).not.toContain(
+      'Other.App.Role'
     )
   })
 

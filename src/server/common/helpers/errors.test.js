@@ -1,3 +1,4 @@
+import Boom from '@hapi/boom'
 import { vi } from 'vitest'
 
 import { catchAll } from './errors.js'
@@ -32,16 +33,9 @@ describe('#errors', () => {
 describe('#catchAll', () => {
   const mockErrorLogger = vi.fn()
   const mockWarnLogger = vi.fn()
-  const mockStack = 'Mock error stack'
   const errorPage = 'error/index'
   const mockRequest = (statusCode) => ({
-    response: {
-      isBoom: true,
-      stack: mockStack,
-      output: {
-        statusCode
-      }
-    },
+    response: Boom.boomify(new Error('Mock error'), { statusCode }),
     logger: { error: mockErrorLogger, warn: mockWarnLogger }
   })
   const mockToolkitView = vi.fn()
@@ -123,8 +117,8 @@ describe('#catchAll', () => {
     catchAll(mockRequest(statusCodes.internalServerError), mockToolkit)
 
     expect(mockErrorLogger).toHaveBeenCalledWith(
-      expect.any(Object),
-      '[REQUEST-HANDLING][ERROR-PAGE][catchAll][FAILURE][{"statusCode":500}]'
+      { err: expect.any(Error) },
+      '[REQUEST-HANDLING][ERROR-PAGE][catchAll][FAILURE][Error][Mock error][{"statusCode":500}]'
     )
     expect(mockToolkitView).toHaveBeenCalledWith(errorPage, {
       pageTitle: 'Something went wrong',
