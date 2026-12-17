@@ -113,7 +113,9 @@ export async function getVesselApi(request, vesselId) {
     const item = await getJson(
       request,
       SERVICE,
-      `${VESSELS_PATH}/${encodeURIComponent(vesselId)}`
+      `${VESSELS_PATH}/${encodeURIComponent(vesselId)}`,
+      undefined,
+      `${VESSELS_PATH}/{id}`
     )
     return toAdminVessel(item)
   } catch (error) {

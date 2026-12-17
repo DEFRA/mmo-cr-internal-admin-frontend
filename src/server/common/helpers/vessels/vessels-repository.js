@@ -15,11 +15,11 @@ export async function findVessels(request, filters, page) {
   if (useApi()) {
     return searchVesselsApi(request, filters, page, VESSELS_PAGE_SIZE)
   }
-  return paginate(
-    searchVessels(getStore(request).vessels, filters),
-    page,
-    VESSELS_PAGE_SIZE
-  )
+  const matches = searchVessels(getStore(request).vessels, filters)
+  return {
+    ...paginate(matches, page, VESSELS_PAGE_SIZE),
+    total: matches.length
+  }
 }
 
 /** CSV of every vessel matching the search and filters. */
@@ -31,8 +31,10 @@ export async function exportVessels(request, filters) {
     )
     return { body: stream, contentDisposition }
   }
+  const matches = searchVessels(getStore(request).vessels, filters)
   return {
-    body: vesselsToCsv(searchVessels(getStore(request).vessels, filters)),
-    contentDisposition: 'attachment; filename="vessels.csv"'
+    body: vesselsToCsv(matches),
+    contentDisposition: 'attachment; filename="vessels.csv"',
+    rowCount: matches.length
   }
 }

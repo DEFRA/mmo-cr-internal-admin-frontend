@@ -173,6 +173,25 @@ describe('Reference Data Service vessels', () => {
     )
   })
 
+  test('logs the route template, status and duration but never the vessel id or query', async () => {
+    fetchMock.mockImplementation(async (url) =>
+      new URL(url).pathname.endsWith('/vessels')
+        ? json({ total: 1, items: [apiVessel] })
+        : json(apiVessel)
+    )
+    const logger = { debug: vi.fn(), warn: vi.fn(), error: vi.fn() }
+
+    await getVesselApi({ logger }, VESSEL_ID)
+    await searchVesselsApi({ logger }, { s: 'achil', status: [] }, 1, 10)
+
+    const messages = logger.debug.mock.calls.map(([message]) => message)
+    expect(messages[0]).toMatch(
+      /^\[BACKEND-API\]\[REFERENCE-DATA\]\[getJson\]\[SUCCESS\]\[\{"method":"GET","route":"\/api\/v1\/reference-data\/vessels\/\{id\}","durationMs":\d+,"status":200\}\]$/
+    )
+    expect(messages.join('\n')).not.toContain(VESSEL_ID)
+    expect(messages.join('\n')).not.toContain('achil')
+  })
+
   test('returns no vessel for an unknown or non-GUID id', async () => {
     fetchMock.mockResolvedValue(
       json({ error: { code: 'reference_item_not_found' } }, 404)

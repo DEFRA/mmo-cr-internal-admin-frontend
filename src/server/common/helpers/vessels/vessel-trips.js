@@ -2,7 +2,7 @@ import { getJson } from '../backend/backend-client.js'
 import { isBackendEnabled, isGuid } from '../backend/services.js'
 import { needsReauthentication } from '../backend/access-tokens.js'
 import { paginate } from '../forms/pagination.js'
-import { createLogger } from '../logging/logger.js'
+import { logWarn } from '../logging/trace-log.js'
 import { filterVesselTrips } from './vessels-service.js'
 import { VESSEL_TRIPS_PAGE_SIZE } from './constants.js'
 
@@ -73,9 +73,14 @@ export async function vesselTrips(request, vessel, filters, page = 1) {
     if (needsReauthentication(error)) {
       throw error
     }
-    createLogger().warn(
-      `[VESSELS][TRIPS][UNAVAILABLE][${JSON.stringify({ status: error?.output?.statusCode ?? null })}]`
-    )
+    logWarn({
+      journey: 'VESSEL-VIEW',
+      entity: 'VESSEL-TRIPS',
+      fn: 'vesselTrips',
+      message: 'UNAVAILABLE',
+      data: { status: error?.output?.statusCode ?? null },
+      logger: request?.logger
+    })
     return { items: [], page: 1, totalPages: 1, unavailable: true }
   }
 }

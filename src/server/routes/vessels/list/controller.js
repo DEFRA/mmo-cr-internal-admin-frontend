@@ -8,6 +8,10 @@ import { VESSEL_STATUSES } from '#/server/common/helpers/vessels/constants.js'
 import { exportHref } from '#/server/common/helpers/csv/csv.js'
 import { ADMINISTRATION_FILTER_ORDER } from '#/server/common/helpers/users/constants.js'
 import { buildPagination } from '#/server/common/helpers/forms/pagination.js'
+import { logDebug, logInfo } from '#/server/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'VESSEL-SEARCH'
+const LOG_ENTITY = 'VESSELS'
 
 const listOf = (values) =>
   Joi.array()
@@ -80,7 +84,7 @@ export const listController = {
   options: { validate: validateQuery },
   async handler(request, h) {
     const { query } = request
-    const { items, page, totalPages } = await findVessels(
+    const { items, page, totalPages, total } = await findVessels(
       request,
       searchFilters(query),
       query.page
@@ -90,7 +94,7 @@ export const listController = {
       entity: LOG_ENTITY,
       fn: 'listController',
       message: 'SUCCESS',
-      data: { resultCount: vessels.length, page },
+      data: { resultCount: total, page },
       logger: request.logger
     })
 
@@ -116,10 +120,19 @@ export const listController = {
 export const exportController = {
   options: { validate: validateQuery },
   async handler(request, h) {
-    const { body, contentDisposition } = await exportVessels(
+    const { body, contentDisposition, rowCount } = await exportVessels(
       request,
       searchFilters(request.query)
     )
+    logInfo({
+      journey: 'VESSEL-EXPORT',
+      entity: LOG_ENTITY,
+      fn: 'exportController',
+      message: 'EXPORTED',
+      // A streamed service export has no row count up front
+      data: rowCount === undefined ? { streamed: true } : { rowCount },
+      logger: request.logger
+    })
     return h
       .response(body)
       .type('text/csv; charset=utf-8')

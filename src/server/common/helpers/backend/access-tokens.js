@@ -57,7 +57,7 @@ export async function getAccessToken(request, scope) {
   try {
     refreshed = await refreshAccessToken(stored.refreshToken, scope)
   } catch (error) {
-    authLog('warn', ['TOKEN', 'REFRESH', 'FAILURE'], {
+    authLog('warn', 'ACCESS-TOKEN', 'getAccessToken', 'REFRESH-FAILURE', {
       ...providerErrorDetails(error)
     })
     throw REAUTHENTICATE_ERRORS.has(error?.error) ||

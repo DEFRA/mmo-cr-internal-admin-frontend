@@ -149,8 +149,7 @@ export const authCallbackController = {
       logIgnoredRoles(account.ignoredRoleValues)
       signIn(request, account)
       storeTokenSet(request, tokenSet)
-      authLog('info', ['SIGN-IN', 'CALLBACK', 'SUCCESS'], {
-        userId: account.userId,
+      authLog('info', SIGN_IN, 'authCallback', 'SUCCESS', {
         roleKeys: account.roleKeys ?? [account.roleKey],
         apiAccess: Boolean(tokenSet),
         durationMs: durationSince(startedAt)

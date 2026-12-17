@@ -98,7 +98,7 @@ describe('Entra authorization callback', () => {
     expect(loggedMessages('info')).toEqual([
       '[AUTH][SIGN-IN][logCallbackReceived][CALLBACK-RECEIVED][{"hasCode":true,"hasState":true}]',
       expect.stringMatching(
-        /^\[AUTH\]\[SIGN-IN\]\[CALLBACK\]\[SUCCESS\]\[\{"userId":"entra-object-id","roleKeys":\["helpline"\],"apiAccess":false,"durationMs":\d+\}\]$/
+        /^\[AUTH\]\[SIGN-IN\]\[authCallback\]\[SUCCESS\]\[\{"roleKeys":\["helpline"\],"apiAccess":false,"durationMs":\d+\}\]$/
       )
     ])
     expect(JSON.stringify(mocks.logger.info.mock.calls)).not.toContain(

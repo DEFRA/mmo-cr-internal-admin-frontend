@@ -120,27 +120,19 @@ export function assertAuthenticationConfiguration() {
   if (mode !== 'mock') {
     const missingScope = servicesMissingScope()
     if (missingScope.length) {
-      authLog('warn', ['CONFIG', 'BACKEND', 'SCOPE-MISSING'], {
-        services: missingScope
-      })
+      authLog(
+        'warn',
+        CONFIG,
+        'assertAuthenticationConfiguration',
+        'BACKEND-SCOPE-MISSING',
+        { services: missingScope }
+      )
     }
   }
 
-  const { tenantId, clientId, redirectUri, postLogoutRedirectUri } =
-    entraSettings()
-  authLog(
-    'info',
-    ['CONFIG', 'VALIDATE', 'SUCCESS'],
-    mode === 'mock'
-      ? { mode }
-      : {
-          mode,
-          tenantId,
-          clientId,
-          redirectUri,
-          postLogoutRedirectUri: postLogoutRedirectUri?.trim() || null
-        }
-  )
+  authLog('info', CONFIG, 'assertAuthenticationConfiguration', SUCCESS, {
+    mode
+  })
 }
 
 function validateAuthenticationConfiguration(mode) {

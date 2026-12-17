@@ -112,7 +112,10 @@ export const profileController = {
       entity: LOG_ENTITY,
       fn: 'profileController',
       message: 'VIEWED',
-      data: { tripCount: trips.length },
+      data: {
+        tripCount: trips.items.length,
+        tripsUnavailable: trips.unavailable
+      },
       logger: request.logger
     })
 
