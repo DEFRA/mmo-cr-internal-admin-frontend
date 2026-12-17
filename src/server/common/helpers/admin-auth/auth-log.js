@@ -35,9 +35,9 @@ const LEVELS = { info: logInfo, warn: logWarn, error: logFailure }
  * Only outcomes and reason codes are logged. Never pass codes, tokens, state,
  * nonce, claims, user ids, secrets, passwords, cookies or email addresses.
  */
-export function authLog(level, entity, fn, message, details = {}, logger) {
+export function authLog(level, entity, fn, message, details, logger) {
   const present = Object.fromEntries(
-    Object.entries(details).filter(([, value]) => value != null)
+    Object.entries(details ?? {}).filter(([, value]) => value != null)
   )
   const data = Object.keys(present).length > 0 ? present : undefined
   LEVELS[level]({ journey: AUTH_JOURNEY, entity, fn, message, data, logger })
