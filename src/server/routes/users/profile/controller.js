@@ -7,10 +7,21 @@ import {
   takeBanner
 } from '#/server/common/helpers/users/user-request.js'
 import { listHref } from '#/server/common/helpers/search-state.js'
+import { logDebug } from '#/server/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'ACCOUNT-VIEW'
+const LOG_ENTITY = 'ACCOUNT'
 
 export const profileController = {
   handler(request, h) {
     const { store, user } = loadUser(request)
+    logDebug({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'profileController',
+      message: 'VIEWED',
+      logger: request.logger
+    })
 
     return h.view('users/profile/index', {
       pageTitle: user.fullName,

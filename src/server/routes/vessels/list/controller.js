@@ -15,6 +15,10 @@ import {
   buildPagination,
   paginate
 } from '#/server/common/helpers/forms/pagination.js'
+import { logDebug, logInfo } from '#/server/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'VESSEL-SEARCH'
+const LOG_ENTITY = 'VESSELS'
 
 const listOf = (values) =>
   Joi.array()
@@ -88,11 +92,20 @@ export const listController = {
   options: { validate: validateQuery },
   handler(request, h) {
     const { query } = request
+    const vessels = matchingVessels(request)
     const { items, page, totalPages } = paginate(
-      matchingVessels(request),
+      vessels,
       query.page,
       VESSELS_PAGE_SIZE
     )
+    logDebug({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'listController',
+      message: 'SUCCESS',
+      data: { resultCount: vessels.length, page },
+      logger: request.logger
+    })
 
     return h.view('vessels/list/index', {
       pageTitle: 'Vessels',
@@ -116,8 +129,17 @@ export const listController = {
 export const exportController = {
   options: { validate: validateQuery },
   handler(request, h) {
+    const vessels = matchingVessels(request)
+    logInfo({
+      journey: 'VESSEL-EXPORT',
+      entity: LOG_ENTITY,
+      fn: 'exportController',
+      message: 'EXPORTED',
+      data: { rowCount: vessels.length },
+      logger: request.logger
+    })
     return h
-      .response(vesselsToCsv(matchingVessels(request)))
+      .response(vesselsToCsv(vessels))
       .type('text/csv; charset=utf-8')
       .header('content-disposition', 'attachment; filename="vessels.csv"')
   }

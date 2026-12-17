@@ -5,9 +5,10 @@ import { config } from '#/config/config.js'
 import { buildNavigation } from './build-navigation.js'
 import { getAdminUser } from '#/server/common/helpers/admin-auth/admin-user.js'
 import { permissionsFor } from '#/server/common/helpers/admin-auth/permissions.js'
-import { createLogger } from '#/server/common/helpers/logging/logger.js'
+import { logError, logWarn } from '#/server/common/helpers/logging/trace-log.js'
 
-const logger = createLogger()
+const LOG_JOURNEY = 'SERVICE-LIFECYCLE'
+const LOG_ENTITY = 'VIEW-CONTEXT'
 const assetPath = config.get('assetPath')
 const manifestPath = path.join(
   config.get('root'),
@@ -16,7 +17,12 @@ const manifestPath = path.join(
 
 const googleTagManagerKey = config.get('googleAnalytics.googleTagManagerKey')
 if (!googleTagManagerKey && config.get('isProduction')) {
-  logger.warn('Analytics googleTagManagerKey not set')
+  logWarn({
+    journey: LOG_JOURNEY,
+    entity: 'ANALYTICS',
+    fn: 'context',
+    message: 'TAG-MANAGER-KEY-NOT-SET'
+  })
 }
 
 let viteManifest
@@ -29,7 +35,14 @@ export function context(request) {
     try {
       viteManifest = JSON.parse(readFileSync(manifestPath, 'utf-8'))
     } catch (error) {
-      logger.error(`Vite ${path.basename(manifestPath)} not found`)
+      logError({
+        journey: LOG_JOURNEY,
+        entity: LOG_ENTITY,
+        fn: 'context',
+        message: 'MANIFEST-NOT-FOUND',
+        error,
+        logger: request.logger
+      })
     }
   }
 

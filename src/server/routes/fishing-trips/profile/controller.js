@@ -16,6 +16,10 @@ import {
 } from '#/server/common/helpers/forms/pagination.js'
 import { listHref } from '#/server/common/helpers/search-state.js'
 import { ARCHIVED_LAYOUT_KEYS } from '#/server/routes/trip-layouts/controller.js'
+import { logDebug } from '#/server/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'CATCH-RECORD-VIEW'
+const LOG_ENTITY = 'FISHING-TRIP'
 
 const querySchema = Joi.object({
   version: Joi.string()
@@ -90,6 +94,15 @@ export const profileController = {
       TRIP_HISTORY_PAGE_SIZE
     )
     const creator = store.users.find((user) => user.fullName === trip.createdBy)
+    logDebug({
+      journey: LOG_JOURNEY,
+      reference: trip.tripId,
+      entity: LOG_ENTITY,
+      fn: 'profileController',
+      message: 'VIEWED',
+      data: { version: view.kind },
+      logger: request.logger
+    })
 
     return h.view('fishing-trips/profile/index', {
       pageTitle: `Trip ${trip.tripId}`,

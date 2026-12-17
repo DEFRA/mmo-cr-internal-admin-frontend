@@ -5,6 +5,10 @@ import { config } from '#/config/config.js'
 import { roleForClaim } from './admin-user.js'
 import { authLog, durationSince, providerErrorDetails } from './auth-log.js'
 
+const ENTRA = 'ENTRA'
+const CONFIG = 'CONFIG'
+const SUCCESS = 'SUCCESS'
+const FAILURE = 'FAILURE'
 const TRANSACTION_KEY = 'entraAuthTransaction'
 const TRANSACTION_MAX_AGE_MS = 10 * 60 * 1000
 const CLOCK_SKEW_SECONDS = 60
@@ -76,8 +80,7 @@ async function clientConfiguration() {
         { [oidc.customFetch]: providerFetch, timeout: 10000 }
       )
       .then((configuration) => {
-        authLog('info', ['ENTRA', 'DISCOVERY', 'SUCCESS'], {
-          tenantId,
+        authLog('info', ENTRA, 'clientConfiguration', SUCCESS, {
           proxy: Boolean(configuredProxyUri()),
           durationMs: durationSince(startedAt)
         })
@@ -85,8 +88,7 @@ async function clientConfiguration() {
       })
       .catch((error) => {
         clientConfigurationPromise = null
-        authLog('error', ['ENTRA', 'DISCOVERY', 'FAILURE'], {
-          tenantId,
+        authLog('error', ENTRA, 'clientConfiguration', FAILURE, {
           proxy: Boolean(configuredProxyUri()),
           ...providerErrorDetails(error),
           durationMs: durationSince(startedAt)
@@ -104,28 +106,17 @@ export function assertAuthenticationConfiguration() {
     validateAuthenticationConfiguration(mode)
   } catch (error) {
     // Validation messages name settings only; they never contain their values.
-    authLog('error', ['CONFIG', 'VALIDATE', 'FAILURE'], {
+    // The setting name is shortened so CDP does not mask the message (ADR 0004).
+    authLog('error', CONFIG, 'assertAuthenticationConfiguration', FAILURE, {
       mode,
-      message: error.message
+      message: error.message.replaceAll('PASSWORD', 'PASSWD')
     })
     throw error
   }
 
-  const { tenantId, clientId, redirectUri, postLogoutRedirectUri } =
-    entraSettings()
-  authLog(
-    'info',
-    ['CONFIG', 'VALIDATE', 'SUCCESS'],
-    mode === 'mock'
-      ? { mode }
-      : {
-          mode,
-          tenantId,
-          clientId,
-          redirectUri,
-          postLogoutRedirectUri: postLogoutRedirectUri?.trim() || null
-        }
-  )
+  authLog('info', CONFIG, 'assertAuthenticationConfiguration', SUCCESS, {
+    mode
+  })
 }
 
 function validateAuthenticationConfiguration(mode) {

@@ -14,6 +14,10 @@ import {
   USER_FIELD_ORDER,
   userDetailsSchema
 } from '#/server/common/helpers/users/schemas.js'
+import { logInfo, logWarn } from '#/server/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'ACCOUNT-MANAGEMENT'
+const LOG_ENTITY = 'ACCOUNTS'
 
 const VIEW = 'users/amend/index'
 
@@ -46,6 +50,13 @@ export const amendPostController = {
     )
 
     if (errors) {
+      logWarn({
+        journey: LOG_JOURNEY,
+        entity: LOG_ENTITY,
+        fn: 'amendPostController',
+        message: 'VALIDATION-FAILED',
+        logger: request.logger
+      })
       return h.view(
         VIEW,
         viewModel(user, { values: request.payload ?? {}, ...errors })
@@ -54,6 +65,13 @@ export const amendPostController = {
 
     amendUser(user, values, actor)
     commitStore(request, store)
+    logInfo({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'amendPostController',
+      message: 'AMENDED',
+      logger: request.logger
+    })
     flashBanner(request, { title: 'User details updated' })
 
     return h.redirect(profilePath(user.id))

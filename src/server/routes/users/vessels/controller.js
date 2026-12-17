@@ -17,6 +17,11 @@ import {
   addVesselSchema,
   removeVesselSchema
 } from '#/server/common/helpers/users/schemas.js'
+import { logInfo, logWarn } from '#/server/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'VESSEL-LINKING'
+const LOG_ENTITY = 'ACCOUNT-VESSELS'
+const VALIDATION_FAILED = 'VALIDATION-FAILED'
 
 const vesselOption = (vessel) => ({
   value: vessel.id,
@@ -80,6 +85,13 @@ export const addVesselPostController = {
     )
 
     if (errors) {
+      logWarn({
+        journey: LOG_JOURNEY,
+        entity: LOG_ENTITY,
+        fn: 'addVesselPostController',
+        message: VALIDATION_FAILED,
+        logger: request.logger
+      })
       return h.view(
         'users/vessels/add',
         addViewModel(request, store, user, {
@@ -93,6 +105,14 @@ export const addVesselPostController = {
     const role = roles.includes(values.role) ? values.role : roles[0]
     addVesselToUser(store, user, values.vessel, role, actor)
     commitStore(request, store)
+    logInfo({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'addVesselPostController',
+      message: 'LINKED',
+      data: { role },
+      logger: request.logger
+    })
     flashBanner(request, { title: 'Vessel added' })
 
     return h.redirect(profilePath(user.id))
@@ -124,6 +144,13 @@ export const removeVesselPostController = {
     )
 
     if (errors) {
+      logWarn({
+        journey: LOG_JOURNEY,
+        entity: LOG_ENTITY,
+        fn: 'removeVesselPostController',
+        message: VALIDATION_FAILED,
+        logger: request.logger
+      })
       return h.view(
         'users/vessels/remove',
         removeViewModel(request, store, user, {
@@ -135,6 +162,13 @@ export const removeVesselPostController = {
 
     removeVesselFromUser(store, user, values.vessel, actor)
     commitStore(request, store)
+    logInfo({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: 'removeVesselPostController',
+      message: 'UNLINKED',
+      logger: request.logger
+    })
     flashBanner(request, { title: 'Vessel removed' })
 
     return h.redirect(profilePath(user.id))

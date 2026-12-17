@@ -1,25 +1,43 @@
 import { Engine as CatboxRedis } from '@hapi/catbox-redis'
 import { Engine as CatboxMemory } from '@hapi/catbox-memory'
 
-import { createLogger } from '../logging/logger.js'
+import { logError, logInfo } from '../logging/trace-log.js'
 import { buildRedisClient } from '../redis-client.js'
 import { config } from '#/config/config.js'
 
-export function getCacheEngine(engine) {
-  const logger = createLogger()
+const LOG_JOURNEY = 'SERVICE-LIFECYCLE'
+const LOG_ENTITY = 'SESSION-CACHE'
+const FN = 'getCacheEngine'
 
+export function getCacheEngine(engine) {
   if (engine === 'redis') {
-    logger.info('Using Redis session cache')
+    logInfo({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: FN,
+      message: 'ENGINE-SELECTED',
+      data: { engine }
+    })
     const redisClient = buildRedisClient(config.get('redis'))
     return new CatboxRedis({ client: redisClient })
   }
 
   if (config.get('isProduction')) {
-    logger.error(
-      'Catbox Memory is for local development only, it should not be used in production!'
-    )
+    logError({
+      journey: LOG_JOURNEY,
+      entity: LOG_ENTITY,
+      fn: FN,
+      message: 'MEMORY-CACHE-IN-PRODUCTION',
+      error: new Error('Memory cache is for local development only')
+    })
   }
 
-  logger.info('Using Catbox Memory session cache')
+  logInfo({
+    journey: LOG_JOURNEY,
+    entity: LOG_ENTITY,
+    fn: FN,
+    message: 'ENGINE-SELECTED',
+    data: { engine: 'memory' }
+  })
   return new CatboxMemory()
 }

@@ -4,6 +4,10 @@ import {
   ADMIN_ROLES,
   setAdminRole
 } from '#/server/common/helpers/admin-auth/admin-user.js'
+import { logInfo } from '#/server/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'ROLE-PREVIEW'
+const LOG_ENTITY = 'ADMIN-ROLE'
 
 /**
  * Prototype helper: switches the signed-in user's role so role-based views
@@ -28,6 +32,14 @@ export const rolePreview = {
             (item) => item.key === request.params.role
           )
           setAdminRole(request, role.name)
+          logInfo({
+            journey: LOG_JOURNEY,
+            entity: LOG_ENTITY,
+            fn: 'rolePreviewHandler',
+            message: 'SWITCHED',
+            data: { roleKey: role.key },
+            logger: request.logger
+          })
           return h.redirect('/users')
         }
       })
