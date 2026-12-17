@@ -162,6 +162,57 @@ describe('Entra authentication', () => {
     })
   })
 
+  test('rejects a refresh that returns no access token', async () => {
+    oidcMocks.refreshTokenGrant.mockResolvedValue({ expires_in: 3600 })
+
+    await expect(
+      refreshAccessToken('refresh-token', 'api://crs/.default')
+    ).rejects.toMatchObject({ reason: 'missing_access_token' })
+  })
+
+  test('returns no token set when sign-in issues no access token, and assumes a short lifetime when none is given', async () => {
+    config.set('backendServices.referenceData.url', 'https://backend.test')
+    config.set('backendServices.referenceData.scope', 'api://rds/.default')
+    const session = new Map()
+    const request = {
+      url: { search: '?code=authorization-code&state=state-value' },
+      yar: {
+        get: (key) => session.get(key),
+        set: (key, value) => session.set(key, value),
+        clear: (key) => session.delete(key)
+      }
+    }
+    oidcMocks.authorizationCodeGrant.mockResolvedValueOnce({
+      claims: validClaims
+    })
+    await createAuthorizationUrl(request)
+    const withoutToken = await completeAuthorization(request)
+
+    oidcMocks.refreshTokenGrant.mockResolvedValue({ access_token: 'crs-token' })
+    const refreshed = await refreshAccessToken(
+      'refresh-token',
+      'api://crs/.default'
+    )
+
+    expect(withoutToken.tokenSet).toBeNull()
+    expect(refreshed.expiresAt).toBeLessThanOrEqual(Date.now() + 300 * 1000)
+  })
+
+  test('warns at start-up about a backend service URL without its API scope', () => {
+    config.set('backendServices.referenceData.url', 'https://backend.test')
+    const logger = createLogger()
+    vi.spyOn(logger, 'isLevelEnabled').mockReturnValue(true)
+    vi.spyOn(logger, 'info').mockImplementation(() => {})
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+
+    assertAuthenticationConfiguration()
+
+    expect(warn).toHaveBeenCalledWith(
+      '[AUTH][CONFIG][assertAuthenticationConfiguration][BACKEND-SCOPE-MISSING][{"services":["referenceData"]}]'
+    )
+    vi.restoreAllMocks()
+  })
+
   test('uses state, nonce and PKCE through the authorization-code callback', async () => {
     const session = new Map([['authReturnTo', '/users?page=2']])
     const request = {

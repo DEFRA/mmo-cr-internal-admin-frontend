@@ -1,5 +1,6 @@
 import { getJson, getStream } from '../backend/backend-client.js'
 import { isGuid } from '../backend/services.js'
+import { statusCodes } from '../../constants/status-codes.js'
 
 const SERVICE = 'referenceData'
 const VESSELS_PATH = '/api/v1/reference-data/vessels'
@@ -119,7 +120,7 @@ export async function getVesselApi(request, vesselId) {
     )
     return toAdminVessel(item)
   } catch (error) {
-    if (error?.output?.statusCode === 404) {
+    if (error?.output?.statusCode === statusCodes.notFound) {
       return null
     }
     throw error

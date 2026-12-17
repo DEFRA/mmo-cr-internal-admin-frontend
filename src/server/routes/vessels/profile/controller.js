@@ -50,11 +50,11 @@ const datePartsFrom = (query, prefix) => ({
 })
 
 // Pagination links keep the other tab's page only when it is not the first
-const PAGE_PARAMS = ['history-page', 'trips-page']
+const PAGE_PARAMS = new Set(['history-page', 'trips-page'])
 const linkQuery = (query) =>
   Object.fromEntries(
     Object.entries(query).filter(
-      ([key, value]) => !(PAGE_PARAMS.includes(key) && value === 1)
+      ([key, value]) => !(PAGE_PARAMS.has(key) && value === 1)
     )
   )
 

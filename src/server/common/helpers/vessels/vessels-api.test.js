@@ -192,6 +192,52 @@ describe('Reference Data Service vessels', () => {
     expect(messages.join('\n')).not.toContain('achil')
   })
 
+  test('maps a vessel with no optional details to empty fields', async () => {
+    fetchMock.mockResolvedValue(
+      json({
+        id: VESSEL_ID,
+        name: 'Unnamed',
+        identifiers: { cfr: 'GBR000B0001' },
+        administration: null,
+        adminPort: null,
+        typeCode: null,
+        status: 'active',
+        pln: null,
+        cfr: null
+      })
+    )
+
+    expect(await getVesselApi({}, VESSEL_ID)).toEqual({
+      id: VESSEL_ID,
+      name: 'Unnamed',
+      pln: '',
+      rss: '',
+      administration: '',
+      adminPort: '',
+      portCode: '',
+      cfr: 'GBR000B0001',
+      vesselType: '',
+      status: 'active'
+    })
+  })
+
+  test('names the CSV download itself when the service sends no filename', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-17T10:00:00Z'))
+    fetchMock.mockResolvedValue(
+      new Response('Vessel\r\n', { headers: { 'content-type': 'text/csv' } })
+    )
+
+    try {
+      const { contentDisposition } = await exportVesselsApi({}, {})
+      expect(contentDisposition).toBe(
+        'attachment; filename="vessels-2026-12-17.csv"'
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   test('returns no vessel for an unknown or non-GUID id', async () => {
     fetchMock.mockResolvedValue(
       json({ error: { code: 'reference_item_not_found' } }, 404)

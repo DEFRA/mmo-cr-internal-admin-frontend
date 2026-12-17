@@ -107,6 +107,64 @@ describe('Vessel fishing trips', () => {
     })
   })
 
+  test('shows the last page when the requested page is past the end, tolerating missing fields', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json({ totalPages: 2, items: [] }))
+      .mockResolvedValueOnce(
+        json({
+          totalPages: 2,
+          items: [
+            {
+              reference: 'GBR-PH1234-011226-090000',
+              tripEndDate: null,
+              createdBy: null,
+              displayStatus: 'amended'
+            }
+          ]
+        })
+      )
+
+    const result = await vesselTrips({}, { id: VESSEL_ID }, {}, 9)
+
+    expect(new URL(fetchMock.mock.calls[1][0]).searchParams.get('page')).toBe(
+      '2'
+    )
+    expect(result).toEqual({
+      page: 2,
+      totalPages: 2,
+      unavailable: false,
+      items: [
+        {
+          tripId: 'GBR-PH1234-011226-090000',
+          endDate: '',
+          user: '',
+          status: 'amended'
+        }
+      ]
+    })
+  })
+
+  test('treats a response without pages or items as one empty page', async () => {
+    fetchMock.mockResolvedValue(json({}))
+
+    expect(await vesselTrips({}, { id: VESSEL_ID }, {})).toEqual({
+      items: [],
+      page: 1,
+      totalPages: 1,
+      unavailable: false
+    })
+  })
+
+  test('still asks the user to sign in again when their tokens are unavailable', async () => {
+    const { getAccessToken, sessionExpiredError } =
+      await import('#/server/common/helpers/backend/access-tokens.js')
+    getAccessToken.mockRejectedValueOnce(sessionExpiredError())
+
+    await expect(vesselTrips({}, { id: VESSEL_ID }, {})).rejects.toMatchObject({
+      data: { reauthenticate: true }
+    })
+  })
+
   test('uses the mock trips for mock vessels', async () => {
     const result = await vesselTrips(
       {},

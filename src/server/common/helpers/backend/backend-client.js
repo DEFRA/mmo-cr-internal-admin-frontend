@@ -4,6 +4,7 @@ import Boom from '@hapi/boom'
 import { getTraceId } from '@defra/hapi-tracing'
 
 import { config } from '#/config/config.js'
+import { statusCodes } from '../../constants/status-codes.js'
 import { logDebug, logError, logWarn } from '../logging/trace-log.js'
 import { getAccessToken } from './access-tokens.js'
 import { BACKEND_SERVICES, backendService } from './services.js'
@@ -15,10 +16,29 @@ const LOG_ENTITIES = {
 }
 const METHOD = 'GET'
 
+// Service errors the Admin pages show as the matching status; anything else,
+// including 401 (a current staff token was rejected: configuration), is a 502
+const BOOM_BY_STATUS = new Map([
+  [statusCodes.badRequest, Boom.badRequest],
+  [statusCodes.forbidden, Boom.forbidden],
+  [statusCodes.notFound, Boom.notFound],
+  [statusCodes.conflict, Boom.conflict],
+  [statusCodes.unprocessableEntity, Boom.badData],
+  [statusCodes.serviceUnavailable, Boom.serverUnavailable]
+])
+
+function withoutTrailingSlashes(value) {
+  let end = value.length
+  while (end > 0 && value[end - 1] === '/') {
+    end -= 1
+  }
+  return value.slice(0, end)
+}
+
 export function buildUrl(baseUrl, path, query = {}) {
-  const url = new URL(`${baseUrl.replace(/\/+$/, '')}${path}`)
+  const url = new URL(`${withoutTrailingSlashes(baseUrl)}${path}`)
   for (const [key, value] of Object.entries(query)) {
-    for (const item of [].concat(value ?? [])) {
+    for (const item of [value].flat()) {
       if (item !== '' && item !== null && item !== undefined) {
         url.searchParams.append(key, String(item))
       }
@@ -57,29 +77,16 @@ async function errorCode(response) {
 }
 
 function toBoom(status, message) {
-  switch (status) {
-    case 400:
-      return Boom.badRequest(message)
-    case 403:
-      return Boom.forbidden(message)
-    case 404:
-      return Boom.notFound(message)
-    case 409:
-      return Boom.conflict(message)
-    case 422:
-      return Boom.badData(message)
-    case 503:
-      return Boom.serverUnavailable(message)
-    default:
-      // 401 means the service rejected a current staff token (configuration)
-      return Boom.badGateway(message)
-  }
+  const create = BOOM_BY_STATUS.get(status) ?? Boom.badGateway
+  return create(message)
 }
 
 async function failure(request, call, response) {
   const code = await errorCode(response)
   const { status } = response
-  const isServerSide = status >= 500 || status === 401
+  const isServerSide =
+    status >= statusCodes.internalServerError ||
+    status === statusCodes.unauthorized
   logCall(isServerSide ? 'error' : 'warn', request, call, 'FAILURE', {
     status,
     code
