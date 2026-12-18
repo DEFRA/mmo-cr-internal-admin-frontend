@@ -108,6 +108,16 @@
             <td class="govuk-table__cell">{{ event.action }}</td>
             <td class="govuk-table__cell">{{ event.performedBy }}</td>
           </tr>
+        {% else %}
+          <tr class="govuk-table__row">
+            <td class="govuk-table__cell" colspan="3">
+              {%- if historyUnavailable -%}
+                The history for this trip cannot be shown right now.
+              {%- else -%}
+                No history recorded for this trip.
+              {%- endif -%}
+            </td>
+          </tr>
         {% endfor %}
       </tbody>
     </table>
@@ -123,6 +133,12 @@
 
   {% set notesHtml %}
     <h2 class="govuk-heading-l">Notes</h2>
+    {% if noteError %}
+      {{ govukErrorSummary({ titleText: "There is a problem", errorList: [{ text: noteError, href: "#note" }] }) }}
+    {% endif %}
+    {% if notesUnavailable %}
+      <p class="govuk-body" data-testid="trip-notes-unavailable">The notes for this trip cannot be shown right now.</p>
+    {% else %}
     {{ appNotes({
       action: "/fishing-trips/" + trip.tripId + "/notes",
       crumb: crumb,
@@ -134,6 +150,7 @@
       currentUser: adminUser.name,
       emptyText: "No notes recorded for this trip."
     }) }}
+    {% endif %}
   {% endset %}
 
   {{ govukTabs({
@@ -153,7 +170,7 @@
       {{ govukButton({ text: "View amended records", href: "/fishing-trips/" + trip.tripId + "/versions", classes: "govuk-button--secondary" }) }}
     {% endif %}
     {% if permissions.exportData %}
-    {{ govukButton({ text: "Download PDF", href: "/fishing-trips/" + trip.tripId + "/pdf", classes: "govuk-button--secondary" }) }}
+    {{ govukButton({ text: "Download PDF", href: pdfHref, classes: "govuk-button--secondary" }) }}
     {% endif %}
   </div>
 {% endblock %}

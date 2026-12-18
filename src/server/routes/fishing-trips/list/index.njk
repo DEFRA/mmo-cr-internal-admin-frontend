@@ -1,6 +1,10 @@
 {% extends 'layouts/page.njk' %}
 
 {% block content %}
+  {% if searchError %}
+    {{ govukErrorSummary({ titleText: "There is a problem", errorList: [{ text: searchError, href: "#search-trips" }] }) }}
+  {% endif %}
+
   <h1 class="govuk-heading-xl">Fishing trips</h1>
 
   {% if permissions.tripBreakdown %}

@@ -1,7 +1,8 @@
 import { config } from '#/config/config.js'
 
 export const BACKEND_SERVICES = Object.freeze({
-  referenceData: 'Reference Data Service'
+  referenceData: 'Reference Data Service',
+  catchRecording: 'Catch Recording Service'
 })
 
 const GUID_PATTERN =

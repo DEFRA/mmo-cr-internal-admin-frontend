@@ -43,9 +43,27 @@ const json = (body, status = 200) =>
     headers: { 'content-type': 'application/json' }
   })
 
-// Stub of the Reference Data Service, routed by path
+// Stub of the Reference Data Service (and the Catch Recording search), routed by path
 function backend(url) {
   const { pathname, searchParams } = new URL(url)
+  if (pathname === '/crs/v1/admin/catch-records') {
+    return searchParams.get('vesselId') === VESSEL_ID
+      ? json({
+          page: 1,
+          pageSize: 10,
+          totalItems: 1,
+          totalPages: 1,
+          items: [
+            {
+              reference: 'GBR-PH1234-171226-114857',
+              tripEndDate: '2026-12-17',
+              createdBy: { displayName: 'John Smith' },
+              displayStatus: 'late'
+            }
+          ]
+        })
+      : json({ code: 'FORBIDDEN' }, 403)
+  }
   if (pathname.endsWith(`/vessels/${VESSEL_ID}`)) {
     return json(achilles)
   }
@@ -126,6 +144,75 @@ describe('#vessels with the Reference Data Service', () => {
     expect(rows($, 'vessel-users')).toEqual([
       'No users are linked to this vessel.'
     ])
+  })
+
+  test('Should show the vessel fishing trips from the Catch Recording Service', async () => {
+    config.set('backendServices.catchRecording.url', 'https://backend.test/crs')
+    config.set('backendServices.catchRecording.scope', 'api://crs/.default')
+
+    try {
+      const $ = load(
+        (await agent.get(`/vessels/${VESSEL_ID}?status=submitted`)).result
+      )
+      const search = fetchMock.mock.calls
+        .map(([url]) => new URL(url))
+        .find((url) => url.pathname === '/crs/v1/admin/catch-records')
+
+      expect(rows($, 'vessel-trips')).toEqual([
+        '17 December 2026 GBR-PH1234-171226-114857 John Smith Late'
+      ])
+      expect($('[data-testid="vessel-trips"] a').attr('href')).toBe(
+        '/fishing-trips/GBR-PH1234-171226-114857'
+      )
+      expect(search.searchParams.get('status')).toBe('received')
+    } finally {
+      config.set('backendServices.catchRecording.url', null)
+      config.set('backendServices.catchRecording.scope', null)
+    }
+  })
+
+  test('Should still show the vessel when its fishing trips cannot be read', async () => {
+    config.set('backendServices.catchRecording.url', 'https://backend.test/crs')
+    config.set('backendServices.catchRecording.scope', 'api://crs/.default')
+    fetchMock.mockImplementation(async (url) =>
+      new URL(url).pathname.startsWith('/crs/')
+        ? json({ code: 'UNAVAILABLE' }, 503)
+        : backend(url)
+    )
+
+    try {
+      const $ = load((await agent.get(`/vessels/${VESSEL_ID}`)).result)
+
+      expect(rows($, 'vessel-trips')).toEqual([
+        'Fishing trips cannot be shown right now. Try again later.'
+      ])
+    } finally {
+      config.set('backendServices.catchRecording.url', null)
+      config.set('backendServices.catchRecording.scope', null)
+    }
+  })
+
+  test('Should ask the user to sign in again when the fishing trips need a new token', async () => {
+    config.set('backendServices.catchRecording.url', 'https://backend.test/crs')
+    config.set('backendServices.catchRecording.scope', 'api://crs/.default')
+    const { getAccessToken, sessionExpiredError } =
+      await import('#/server/common/helpers/backend/access-tokens.js')
+    getAccessToken.mockImplementation(async (_request, scope) => {
+      if (scope === 'api://crs/.default') {
+        throw sessionExpiredError()
+      }
+      return 'staff-token'
+    })
+
+    try {
+      const response = await agent.get(`/vessels/${VESSEL_ID}`)
+
+      expect(response.headers.location).toBe('/sign-in?expired=1')
+    } finally {
+      getAccessToken.mockImplementation(async () => 'staff-token')
+      config.set('backendServices.catchRecording.url', null)
+      config.set('backendServices.catchRecording.scope', null)
+    }
   })
 
   test('Should keep notes for a Reference Data Service vessel in the session', async () => {

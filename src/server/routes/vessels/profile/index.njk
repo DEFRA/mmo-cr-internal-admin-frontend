@@ -76,18 +76,27 @@
           <tr class="govuk-table__row">
             <td class="govuk-table__cell">{{ trip.endDate | formatDate("d MMMM yyyy") }}</td>
             <td class="govuk-table__cell">
-              {% if trip.tripId in tripsWithProfiles %}<a class="govuk-link" href="/fishing-trips/{{ trip.tripId }}">{{ trip.tripId }}</a>{% else %}{{ trip.tripId }}{% endif %}
+              {% if linkAllTrips or trip.tripId in tripsWithProfiles %}<a class="govuk-link" href="/fishing-trips/{{ trip.tripId }}">{{ trip.tripId }}</a>{% else %}{{ trip.tripId }}{% endif %}
             </td>
             <td class="govuk-table__cell">{{ trip.user }}</td>
             <td class="govuk-table__cell">{{ govukTag(trip.status | tripStatusTag) }}</td>
           </tr>
         {% else %}
           <tr class="govuk-table__row">
-            <td class="govuk-table__cell" colspan="4">No fishing trips recorded for {{ vessel.name }}.</td>
+            <td class="govuk-table__cell" colspan="4">
+              {%- if tripsUnavailable -%}
+                Fishing trips cannot be shown right now. Try again later.
+              {%- else -%}
+                No fishing trips recorded for {{ vessel.name }}.
+              {%- endif -%}
+            </td>
           </tr>
         {% endfor %}
       </tbody>
     </table>
+    {% if tripsPagination %}
+      {{ govukPagination(tripsPagination | assign({ landmarkLabel: "Fishing trips pagination" })) }}
+    {% endif %}
     <p class="govuk-body">
       <a class="govuk-link" href="/fishing-trips?vessel={{ vessel.name | urlencode }}">View all fishing trips for {{ vessel.name }}</a>
     </p>
