@@ -3,7 +3,8 @@
 
 {#
   params: action, crumb, notes (newest first), emptyText, id,
-          numbered (prefix "Note N ·", where Note 1 is the oldest),
+          numbered (prefix "Note N ·", where Note 1 is the oldest; a note's
+          own `number` is used when it has one),
           listFirst (show notes above the form, as on the vessel profile),
           bordered (ruled notes with the form 60px below, as on the trip profile),
           readOnly (list only, for roles that cannot add notes),
@@ -36,7 +37,7 @@
   {% if params.notes and params.notes.length %}
     <ul class="govuk-list app-notes__list {{- ' app-notes__list--first' if params.listFirst }}{{- ' app-notes__list--bordered' if params.bordered }}">
       {% for note in params.notes %}
-        {% set noteNumber = params.notes.length - loop.index0 %}
+        {% set noteNumber = note.number or (params.notes.length - loop.index0) %}
         <li class="app-notes__item" id="note-{{ noteNumber }}">
           <p class="govuk-body-s app-notes__meta">
             {% if params.numbered %}<strong>Note {{ noteNumber }}</strong> · {% endif %}<strong>{{ note.author }}</strong> ({{ note.role }}) &mdash; {{ note.dateTime | formatDate("d MMMM yyyy, HH:mm") }}

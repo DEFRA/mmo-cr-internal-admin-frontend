@@ -11,9 +11,9 @@ import { BACKEND_SERVICES, backendService } from './services.js'
 
 const LOG_JOURNEY = 'BACKEND-API'
 const LOG_ENTITIES = {
-  referenceData: 'REFERENCE-DATA'
+  referenceData: 'REFERENCE-DATA',
+  catchRecording: 'CATCH-RECORDING'
 }
-const METHOD = 'GET'
 
 // Service errors the Admin pages show as the matching status; anything else,
 // including 401 (a current staff token was rejected: configuration), is a 502
@@ -54,7 +54,7 @@ function logCall(level, request, call, message, details = {}) {
     fn: call.fn,
     message,
     data: {
-      method: METHOD,
+      method: call.method,
       route: call.route,
       durationMs: Date.now() - call.startedAt,
       ...details
@@ -65,12 +65,17 @@ function logCall(level, request, call, message, details = {}) {
   log(entry)
 }
 
-async function errorCode(response) {
+// Reference Data Service errors are { error: { code } }; Catch Recording
+// Service errors are { code, details } (details[0].limit on EXPORT_TOO_LARGE)
+async function errorBody(response) {
   try {
     const body = await response.json()
-    return body?.error?.code ?? null
+    return {
+      code: body?.error?.code ?? body?.code ?? null,
+      limit: body?.details?.[0]?.limit ?? null
+    }
   } catch {
-    return null
+    return { code: null, limit: null }
   }
 }
 
@@ -80,7 +85,7 @@ function toBoom(status, message) {
 }
 
 async function failure(request, call, response) {
-  const code = await errorCode(response)
+  const { code, limit } = await errorBody(response)
   const { status } = response
   const isServerSide =
     status >= statusCodes.internalServerError ||
@@ -93,7 +98,7 @@ async function failure(request, call, response) {
     status,
     `${BACKEND_SERVICES[call.serviceName]} returned ${status}`
   )
-  error.data = { status, code }
+  error.data = { status, code, limit }
   return error
 }
 
@@ -106,14 +111,25 @@ function unavailable(request, call, error) {
   )
 }
 
-async function send(request, call, { query, accept, timeoutMs }) {
+async function send(
+  request,
+  call,
+  { query, accept, timeoutMs, body, headers: extraHeaders = {} }
+) {
   const service = backendService(call.serviceName)
   if (!service) {
     throw Boom.badImplementation(`${call.serviceName} is not configured`)
   }
 
   const accessToken = await getAccessToken(request, service.scope)
-  const headers = { accept, authorization: `Bearer ${accessToken}` }
+  const headers = {
+    ...extraHeaders,
+    accept,
+    authorization: `Bearer ${accessToken}`
+  }
+  if (body !== undefined) {
+    headers['content-type'] = 'application/json'
+  }
   const traceId = getTraceId()
   if (traceId) {
     headers[config.get('tracing.header')] = traceId
@@ -123,7 +139,9 @@ async function send(request, call, { query, accept, timeoutMs }) {
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
     const response = await fetch(buildUrl(service.url, call.path, query), {
+      method: call.method,
       headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal
     })
     return { response, timer }
@@ -133,20 +151,18 @@ async function send(request, call, { query, accept, timeoutMs }) {
   }
 }
 
-/**
- * GET a JSON resource from a backend service as the signed-in staff user.
- * `route` is the path template that is logged (defaults to `path`).
- */
-export async function getJson(request, serviceName, path, query, route) {
-  const call = {
-    serviceName,
-    path,
-    route: route ?? path,
-    fn: 'getJson',
-    startedAt: Date.now()
-  }
+const newCall = (serviceName, method, path, route, fn) => ({
+  serviceName,
+  method,
+  path,
+  route: route ?? path,
+  fn,
+  startedAt: Date.now()
+})
+
+async function requestJson(request, call, options) {
   const { response, timer } = await send(request, call, {
-    query,
+    ...options,
     accept: 'application/json',
     timeoutMs: config.get('backendServices.requestTimeoutMs')
   })
@@ -167,15 +183,43 @@ export async function getJson(request, serviceName, path, query, route) {
   }
 }
 
+/**
+ * GET a JSON resource from a backend service as the signed-in staff user.
+ * `route` is the path template that is logged (defaults to `path`).
+ */
+export function getJson(request, serviceName, path, query, route) {
+  return requestJson(
+    request,
+    newCall(serviceName, 'GET', path, route, 'getJson'),
+    { query }
+  )
+}
+
+/** POST a JSON body to a backend service; `headers` adds e.g. Idempotency-Key. */
+export function postJson(
+  request,
+  serviceName,
+  path,
+  body,
+  { route, headers } = {}
+) {
+  return requestJson(
+    request,
+    newCall(serviceName, 'POST', path, route, 'postJson'),
+    { body, headers }
+  )
+}
+
 /** GET a streamed download (e.g. CSV) from a backend service. */
-export async function getStream(request, serviceName, path, query, accept) {
-  const call = {
-    serviceName,
-    path,
-    route: path,
-    fn: 'getStream',
-    startedAt: Date.now()
-  }
+export async function getStream(
+  request,
+  serviceName,
+  path,
+  query,
+  accept,
+  route
+) {
+  const call = newCall(serviceName, 'GET', path, route, 'getStream')
   const { response, timer } = await send(request, call, {
     query,
     accept,

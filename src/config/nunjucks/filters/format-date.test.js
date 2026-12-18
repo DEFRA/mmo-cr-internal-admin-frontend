@@ -37,4 +37,12 @@ describe('#formatDate', () => {
       ).toBe('11:40 am on Wednesday 1st February 2023')
     })
   })
+
+  describe('With a missing or invalid date', () => {
+    test('Should return an empty string', () => {
+      expect(formatDate(null)).toBe('')
+      expect(formatDate('')).toBe('')
+      expect(formatDate('not-a-date')).toBe('')
+    })
+  })
 })

@@ -1,6 +1,10 @@
 {% extends 'layouts/page.njk' %}
 
 {% block content %}
+  {% if searchError %}
+    {{ govukErrorSummary({ titleText: "There is a problem", errorList: [{ text: searchError, href: "#search-trip-breakdown" }] }) }}
+  {% endif %}
+
   <h1 class="govuk-heading-xl">Trip breakdown</h1>
 
   {% if permissions.exportData %}
@@ -54,7 +58,7 @@
             <tr class="govuk-table__row">
               <td class="govuk-table__cell">{{ entry.tripEndDate | formatDate("d MMMM yyyy") }}</td>
               <td class="govuk-table__cell">
-                {% if entry.tripId in tripsWithProfiles %}<a class="govuk-link" href="/fishing-trips/{{ entry.tripId }}">{{ entry.tripId }}</a>{% else %}{{ entry.tripId }}{% endif %}
+                {% if linkAllTrips or entry.tripId in tripsWithProfiles %}<a class="govuk-link" href="/fishing-trips/{{ entry.tripId }}">{{ entry.tripId }}</a>{% else %}{{ entry.tripId }}{% endif %}
               </td>
               <td class="govuk-table__cell">{{ entry.pln }}</td>
               <td class="govuk-table__cell">{{ entry.vesselName }}</td>

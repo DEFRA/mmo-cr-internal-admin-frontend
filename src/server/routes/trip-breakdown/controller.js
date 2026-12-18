@@ -13,6 +13,14 @@ import {
   paginate
 } from '#/server/common/helpers/forms/pagination.js'
 import { logDebug, logInfo } from '#/server/common/helpers/logging/trace-log.js'
+import { toIsoDate } from '#/server/common/helpers/vessels/vessels-service.js'
+import {
+  exportBreakdownApi,
+  searchBreakdownApi,
+  searchErrorMessage,
+  useCatchRecordingApi
+} from '#/server/common/helpers/catch-records/catch-records-api.js'
+import { flashError, takeError } from '#/server/common/helpers/banner.js'
 
 const LOG_JOURNEY = 'CATCH-ENTRY-SEARCH'
 const LOG_ENTITY = 'TRIP-BREAKDOWN'
@@ -54,18 +62,63 @@ const dateRange = (query) => ({
   to: datePart(query, 'trip-end-date-to')
 })
 
+const searchFilters = (query) => ({
+  s: query.s,
+  ...dateRange(query),
+  vessel: query.vessel,
+  adminPort: query['admin-port'],
+  species: query.species,
+  gearType: query['gear-type'],
+  port: query.port,
+  weightMin: query['weight-min'],
+  weightMax: query['weight-max']
+})
+
+// The service takes ISO dates; incomplete or invalid dates are left out
+const apiFilters = (query) => {
+  const filters = searchFilters(query)
+  return {
+    ...filters,
+    from: toIsoDate(filters.from),
+    to: toIsoDate(filters.to)
+  }
+}
+
 const matchingEntries = (query) =>
-  searchCatchEntries(allCatchEntries(), {
-    s: query.s,
-    ...dateRange(query),
-    vessel: query.vessel,
-    adminPort: query['admin-port'],
-    species: query.species,
-    gearType: query['gear-type'],
-    port: query.port,
-    weightMin: query['weight-min'],
-    weightMax: query['weight-max']
-  })
+  searchCatchEntries(allCatchEntries(), searchFilters(query))
+
+async function findEntries(request) {
+  const { query } = request
+  if (!useCatchRecordingApi()) {
+    const entries = matchingEntries(query)
+    return {
+      ...paginate(entries, query.page, TRIP_BREAKDOWN_PAGE_SIZE),
+      total: entries.length
+    }
+  }
+  try {
+    return await searchBreakdownApi(
+      request,
+      apiFilters(query),
+      query.page,
+      TRIP_BREAKDOWN_PAGE_SIZE
+    )
+  } catch (error) {
+    const message = searchErrorMessage(error)
+    if (!message) {
+      throw error
+    }
+    return { items: [], page: 1, totalPages: 1, total: 0, searchError: message }
+  }
+}
+
+// Every service entry belongs to a submitted record, so every trip ID links
+const linkedTripIds = (request) =>
+  useCatchRecordingApi()
+    ? null
+    : getStore(request)
+        .trips.filter((trip) => trip.hasProfile)
+        .map((trip) => trip.tripId)
 
 const textFilter = (query, name, legend, hint) => ({
   type: 'text',
@@ -102,30 +155,26 @@ function filterGroups(query) {
 
 export const listController = {
   options: { validate: validateQuery },
-  handler(request, h) {
+  async handler(request, h) {
     const { query } = request
-    const entries = matchingEntries(query)
-    const { items, page, totalPages } = paginate(
-      entries,
-      query.page,
-      TRIP_BREAKDOWN_PAGE_SIZE
-    )
+    const { items, page, totalPages, total, searchError } =
+      await findEntries(request)
     logDebug({
       journey: LOG_JOURNEY,
       entity: LOG_ENTITY,
       fn: 'listController',
-      message: 'SUCCESS',
-      data: { resultCount: entries.length, page },
+      message: searchError ? 'REFUSED' : 'SUCCESS',
+      data: { resultCount: total, page },
       logger: request.logger
     })
-    const tripsWithProfiles = getStore(request)
-      .trips.filter((trip) => trip.hasProfile)
-      .map((trip) => trip.tripId)
+    const tripsWithProfiles = linkedTripIds(request)
 
     return h.view('trip-breakdown/index', {
       pageTitle: 'Trip breakdown',
       entries: items,
-      tripsWithProfiles,
+      linkAllTrips: tripsWithProfiles === null,
+      tripsWithProfiles: tripsWithProfiles ?? [],
+      searchError: searchError ?? takeError(request),
       search: query.s,
       exportHref: exportHref('/trip-breakdown/export', query),
       filters: { groups: filterGroups(query), clearHref: '/trip-breakdown' },
@@ -145,7 +194,10 @@ export const listController = {
  */
 export const exportController = {
   options: { validate: validateQuery },
-  handler(request, h) {
+  async handler(request, h) {
+    if (useCatchRecordingApi()) {
+      return exportFromApi(request, h)
+    }
     const entries = matchingEntries(request.query)
     const csv = catchEntriesToCsv(entries)
     logInfo({
@@ -164,4 +216,35 @@ export const exportController = {
         'attachment; filename="trip-breakdown.csv"'
       )
   }
+}
+
+/**
+ * The service streams the CSV; a refused export (too many rows, a filter
+ * that is too broad) returns to the breakdown with the reason shown.
+ */
+async function exportFromApi(request, h) {
+  let download
+  try {
+    download = await exportBreakdownApi(request, apiFilters(request.query))
+  } catch (error) {
+    const message = searchErrorMessage(error)
+    if (!message) {
+      throw error
+    }
+    flashError(request, message)
+    return h.redirect(exportHref('/trip-breakdown', request.query))
+  }
+  logInfo({
+    journey: 'CATCH-ENTRY-EXPORT',
+    entity: LOG_ENTITY,
+    fn: 'exportController',
+    message: 'EXPORTED',
+    data: { streamed: true },
+    logger: request.logger
+  })
+  return h
+    .response(download.stream)
+    .type('text/csv; charset=utf-8')
+    .header('cache-control', 'no-store')
+    .header('content-disposition', download.contentDisposition)
 }
