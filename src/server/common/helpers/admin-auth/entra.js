@@ -4,7 +4,11 @@ import { ProxyAgent, fetch as undiciFetch } from 'undici'
 import { config } from '#/config/config.js'
 import { roleForClaim } from './admin-user.js'
 import { authLog, durationSince, providerErrorDetails } from './auth-log.js'
-import { servicesMissingScope, signInApiScope } from '../backend/services.js'
+import {
+  servicesMissingScope,
+  servicesUsingAppToken,
+  signInApiScope
+} from '../backend/services.js'
 
 const ENTRA = 'ENTRA'
 const CONFIG = 'CONFIG'
@@ -132,6 +136,16 @@ export function assertAuthenticationConfiguration() {
         'assertAuthenticationConfiguration',
         'BACKEND-SCOPE-MISSING',
         { services: missingScope }
+      )
+    }
+    const appTokenServices = servicesUsingAppToken()
+    if (appTokenServices.length) {
+      authLog(
+        'warn',
+        CONFIG,
+        'assertAuthenticationConfiguration',
+        'BACKEND-APP-TOKEN',
+        { services: appTokenServices }
       )
     }
   }
@@ -309,6 +323,35 @@ export async function refreshAccessToken(refreshToken, scope) {
     throw new EntraAuthenticationError('missing_access_token')
   }
   return tokenSet
+}
+
+// The client credentials grant only accepts `<resource>/.default`, so a
+// delegated scope such as `api://<app-id>/access_as_user` is mapped to it.
+export function appTokenScope(scope) {
+  if (scope.endsWith('/.default')) {
+    return scope
+  }
+  const schemeEnd = scope.indexOf('://')
+  const pathStart = schemeEnd === -1 ? 0 : schemeEnd + 3
+  const lastSlash = scope.lastIndexOf('/')
+  const resource = lastSlash > pathStart ? scope.slice(0, lastSlash) : scope
+  return `${resource}/.default`
+}
+
+/**
+ * Gets the Admin app's own access token for a backend API (client
+ * credentials). It carries no staff user identity or user roles.
+ */
+export async function requestAppAccessToken(scope) {
+  const configuration = await clientConfiguration()
+  const tokens = await oidc.clientCredentialsGrant(configuration, {
+    scope: appTokenScope(scope)
+  })
+  const tokenSet = accessTokenFrom(tokens, scope)
+  if (!tokenSet) {
+    throw new EntraAuthenticationError('missing_access_token')
+  }
+  return { accessToken: tokenSet.accessToken, expiresAt: tokenSet.expiresAt }
 }
 
 export async function createAuthorizationUrl(request) {

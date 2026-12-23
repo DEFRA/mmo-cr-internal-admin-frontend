@@ -11,7 +11,8 @@ const oidcMocks = vi.hoisted(() => ({
   randomState: vi.fn(),
   calculatePKCECodeChallenge: vi.fn(),
   buildEndSessionUrl: vi.fn(),
-  refreshTokenGrant: vi.fn()
+  refreshTokenGrant: vi.fn(),
+  clientCredentialsGrant: vi.fn()
 }))
 
 vi.mock('openid-client', async (importOriginal) => ({
@@ -24,7 +25,8 @@ vi.mock('openid-client', async (importOriginal) => ({
   randomState: oidcMocks.randomState,
   calculatePKCECodeChallenge: oidcMocks.calculatePKCECodeChallenge,
   buildEndSessionUrl: oidcMocks.buildEndSessionUrl,
-  refreshTokenGrant: oidcMocks.refreshTokenGrant
+  refreshTokenGrant: oidcMocks.refreshTokenGrant,
+  clientCredentialsGrant: oidcMocks.clientCredentialsGrant
 }))
 
 const undiciMocks = vi.hoisted(() => ({
@@ -49,7 +51,9 @@ import {
   closeEntraClient,
   createAuthorizationUrl,
   createLogoutUrl,
+  appTokenScope,
   refreshAccessToken,
+  requestAppAccessToken,
   validateIdentityClaims
 } from './entra.js'
 
@@ -77,6 +81,7 @@ describe('Entra authentication', () => {
     config.set('isTest', true)
     config.set('backendServices.referenceData.url', null)
     config.set('backendServices.referenceData.scope', null)
+    config.set('backendServices.tokenSource', 'user')
   })
 
   beforeEach(async () => {
@@ -212,6 +217,72 @@ describe('Entra authentication', () => {
     expect(warn).toHaveBeenCalledWith(
       '[AUTH][CONFIG][assertAuthenticationConfiguration][BACKEND-SCOPE-MISSING][{"services":["referenceData"]}]'
     )
+    vi.restoreAllMocks()
+  })
+
+  test('maps a backend API scope to the .default scope the client credentials grant needs', () => {
+    expect(appTokenScope('api://crs/access_as_internal_user')).toBe(
+      'api://crs/.default'
+    )
+    expect(appTokenScope('api://crs')).toBe('api://crs/.default')
+    expect(appTokenScope(`${clientId}/.default`)).toBe(`${clientId}/.default`)
+  })
+
+  test("gets the Admin app's own access token with the client credentials grant", async () => {
+    oidcMocks.clientCredentialsGrant.mockResolvedValue({
+      access_token: 'app-token',
+      expires_in: 3600
+    })
+
+    const token = await requestAppAccessToken('api://crs/access_as_user')
+
+    expect(oidcMocks.clientCredentialsGrant).toHaveBeenCalledWith(
+      { issuer: 'workforce-tenant' },
+      { scope: 'api://crs/.default' }
+    )
+    expect(token.accessToken).toBe('app-token')
+    expect(token.expiresAt).toBeGreaterThan(Date.now() + 3500 * 1000)
+
+    oidcMocks.clientCredentialsGrant.mockResolvedValue({ expires_in: 3600 })
+    await expect(
+      requestAppAccessToken('api://crs/.default')
+    ).rejects.toMatchObject({ reason: 'missing_access_token' })
+  })
+
+  test('signs in without an API scope and warns at start-up when the app token is used', async () => {
+    config.set('backendServices.tokenSource', 'app')
+    config.set('backendServices.referenceData.url', 'https://backend.test')
+    config.set('backendServices.referenceData.scope', 'api://rds/.default')
+    oidcMocks.authorizationCodeGrant.mockResolvedValue({
+      claims: validClaims,
+      access_token: 'graph-token',
+      expires_in: 3600
+    })
+    const session = new Map()
+    const request = {
+      url: { search: '?code=authorization-code&state=state-value' },
+      yar: {
+        get: (key) => session.get(key),
+        set: (key, value) => session.set(key, value),
+        clear: (key) => session.delete(key)
+      }
+    }
+    const logger = createLogger()
+    vi.spyOn(logger, 'isLevelEnabled').mockReturnValue(true)
+    vi.spyOn(logger, 'info').mockImplementation(() => {})
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+
+    assertAuthenticationConfiguration()
+    await createAuthorizationUrl(request)
+    const { tokenSet } = await completeAuthorization(request)
+
+    expect(warn).toHaveBeenCalledWith(
+      '[AUTH][CONFIG][assertAuthenticationConfiguration][BACKEND-APP-TOKEN][{"services":["referenceData"]}]'
+    )
+    expect(oidcMocks.buildAuthorizationUrl.mock.calls[0][1].scope).toBe(
+      'openid profile email'
+    )
+    expect(tokenSet).toBeNull()
     vi.restoreAllMocks()
   })
 

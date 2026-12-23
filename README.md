@@ -195,41 +195,73 @@ documented in [ADR 0002](docs/adr/0002-entra-workforce-authentication-and-rbac.m
 Full Ops catch-record mutations remain disabled until explicitly approved with
 `ENABLE_FULL_OPS_CATCH_MUTATIONS=true`.
 
-## Backend services (vessels)
+## Backend services (vessels and fishing trips)
 
 With Entra sign-in (`ADMIN_AUTH_MODE=workforce`), the vessel pages call the
-Reference Data Service as the signed-in staff user. It is used only when both its
-URL and its Entra API scope are set; otherwise the pages keep using the session
-mock data (a missing scope is logged at start-up as
+Reference Data Service, and the fishing trip and trip breakdown pages call the
+Catch Recording Service admin API, as the signed-in staff user. Each service is
+used only when both its URL and its Entra API scope are set; otherwise those pages
+keep using the session mock data (a missing scope is logged at start-up as
 `[AUTH][CONFIG][assertAuthenticationConfiguration][BACKEND-SCOPE-MISSING]`).
 
-| Variable                       | Purpose                                                             |
-| ------------------------------ | ------------------------------------------------------------------- |
-| `REFERENCE_DATA_SERVICE_URL`   | Reference Data Service base URL (vessels list, details, CSV export) |
-| `REFERENCE_DATA_SERVICE_SCOPE` | Staff API scope it accepts, e.g. `<app-client-id>/.default`         |
-| `BACKEND_REQUEST_TIMEOUT_MS`   | JSON request timeout (default 10000)                                |
-| `BACKEND_EXPORT_TIMEOUT_MS`    | Streamed CSV export timeout (default 120000)                        |
+| Variable                        | Purpose                                                             |
+| ------------------------------- | ------------------------------------------------------------------- |
+| `REFERENCE_DATA_SERVICE_URL`    | Reference Data Service base URL (vessels list, details, CSV export) |
+| `REFERENCE_DATA_SERVICE_SCOPE`  | Staff API scope it accepts, e.g. `<app-client-id>/.default`         |
+| `CATCH_RECORDING_SERVICE_URL`   | Catch Recording Service base URL (fishing trips, trip breakdown)    |
+| `CATCH_RECORDING_SERVICE_SCOPE` | Staff API scope its `/v1/admin` routes accept                       |
+| `BACKEND_REQUEST_TIMEOUT_MS`    | JSON request timeout (default 10000)                                |
+| `BACKEND_EXPORT_TIMEOUT_MS`     | Streamed CSV and PDF download timeout (default 120000)              |
+| `BACKEND_TOKEN_SOURCE`          | `user` (default, the staff user's token) or `app` (temporary)       |
 
-Use the `api://` form of the scope only if the app registration has that
+`BACKEND_TOKEN_SOURCE=app` is a temporary option for building against the
+services before staff sign-in can issue an API token. The services are then
+called with the Admin app's own token (client credentials grant with
+`ENTRA_CLIENT_ID`/`ENTRA_CLIENT_SECRET`, for the configured scope's `.default`
+form), cached in memory per scope; sign-in asks for no API scope, and start-up
+logs `[AUTH][CONFIG][assertAuthenticationConfiguration][BACKEND-APP-TOKEN]`. That
+token has no staff user or user roles, so the services must accept the Admin app
+as the audience/issuer and its app roles must grant the capabilities below; notes
+and other audited actions are recorded against the app, not the staff user.
+
+Use the `api://` form of a scope only if the app registration has that
 Application ID URI; otherwise Entra rejects sign-in with `AADSTS500011`. Sign-in
-also requests `offline_access`. The access and refresh tokens are kept only in the
-server-side session and refreshed when needed; a revoked refresh token signs the
-user out. The token's audience and issuer must match the service's
-`ENTRA_STAFF_AUDIENCE` and `ENTRA_STAFF_ISSUER`. The service authorises staff
-through the User Profile Service roles: vessel reads need `reference-data.read`
-and the vessel export needs `reference-data.export`.
+requests `offline_access` and the first configured scope; tokens for the other
+scope come from the refresh token. The tokens are kept only in the server-side
+session and refreshed when needed; a revoked refresh token signs the user out.
+The token's audience and issuer must match each service's `ENTRA_STAFF_AUDIENCE`
+and `ENTRA_STAFF_ISSUER`, and the Catch Recording Service needs
+`ADMIN_ROUTES_ENABLED=true`. The services authorise staff through the User Profile
+Service roles:
 
-| Page                                    | Source                                                            |
-| --------------------------------------- | ----------------------------------------------------------------- |
-| Vessels list and filters                | `GET /api/v1/reference-data/vessels`                              |
-| Export vessel data                      | `GET /api/v1/reference-data/vessels?format=csv` (streamed)        |
-| Vessel details                          | `GET /api/v1/reference-data/vessels/{id}`                         |
-| Users, fishing trips, history and notes | Session mock data keyed by the vessel GUID until their APIs exist |
+| Page                               | Source                                                            | Capability                          |
+| ---------------------------------- | ----------------------------------------------------------------- | ----------------------------------- |
+| Vessels list and filters           | `GET /api/v1/reference-data/vessels`                              | `reference-data.read`               |
+| Export vessel data                 | `GET /api/v1/reference-data/vessels?format=csv` (streamed)        | `reference-data.export`             |
+| Vessel details                     | `GET /api/v1/reference-data/vessels/{id}`                         | `reference-data.read`               |
+| Vessel fishing trips (10 per page) | `GET /v1/admin/catch-records?vesselId={id}`                       | `catch-record.admin.read`           |
+| Fishing trips list and filters     | `GET /v1/admin/catch-records`                                     | `catch-record.admin.read`           |
+| Fishing trips export (`/export`)   | `GET /v1/admin/catch-records/export` (streamed)                   | `catch-record.admin.export`         |
+| Trip details (`?version=`)         | `GET /v1/admin/catch-records/{reference}?submission={n}`          | `catch-record.admin.read`           |
+| Trip history tab                   | `GET /v1/admin/catch-records/{reference}/history`                 | `catch-record.admin.read-history`   |
+| Trip notes tab and adding a note   | `GET`/`POST /v1/admin/catch-records/{reference}/notes`            | `.read` / `catch-record.admin.note` |
+| Version history                    | `GET /v1/admin/catch-records/{reference}/submissions`             | `catch-record.admin.read`           |
+| Download PDF                       | `GET /v1/admin/catch-records/{reference}/submissions/{n}/pdf`     | `catch-record.admin.export`         |
+| Trip breakdown and its export      | `GET /v1/admin/catch-entries` and `/export`                       | `.read-breakdown` (+ `.export`)     |
+| Vessel users, history and notes    | Session mock data keyed by the vessel GUID until their APIs exist | –                                   |
 
-The "Vessel" filter uses an exact PLN match when one exists, otherwise a name
-match. With no status filter, active and inactive vessels are both listed. Mock
-vessel ids (not GUIDs) still open from the session data, so links from the mock
-users pages keep working.
+Trip IDs are Catch Record references (for example `GBR-PH1234-171226-114857`);
+`?version=original` is submission 1 and `?version=amendment-N` is submission N+1.
+The service has no note-correction link, so a correction is saved with a
+"Correction to note N: " prefix and shown as a correction again. A search or
+export the service refuses (`SEARCH_TERM_TOO_SHORT`, `INVALID_DATE`,
+`FILTER_TOO_BROAD`, `EXPORT_TOO_LARGE`) is explained above the list; if a trip's
+history or notes cannot be read, the rest of the trip is still shown.
+
+The "Vessel" filter on the vessels list uses an exact PLN match when one exists,
+otherwise a name match. With no status filter, active and inactive vessels are
+both listed. Mock vessel ids (not GUIDs) still open from the session data, so
+links from the mock users pages keep working.
 
 ## Local Development
 

@@ -1,7 +1,8 @@
 import { config } from '#/config/config.js'
 
 export const BACKEND_SERVICES = Object.freeze({
-  referenceData: 'Reference Data Service'
+  referenceData: 'Reference Data Service',
+  catchRecording: 'Catch Recording Service'
 })
 
 const GUID_PATTERN =
@@ -28,9 +29,22 @@ export function backendService(name) {
 
 export const isBackendEnabled = (name) => backendService(name) !== null
 
+export const usesAppToken = () =>
+  config.get('backendServices.tokenSource') === 'app'
+
+/** Configured services that are called with the Admin app's own token. */
+export const servicesUsingAppToken = () =>
+  usesAppToken()
+    ? Object.keys(BACKEND_SERVICES).filter((name) => isBackendEnabled(name))
+    : []
+
 // Entra issues an access token for one resource per request, so sign-in asks
-// for the first configured scope; other scopes use the refresh token.
+// for the first configured scope; other scopes use the refresh token. With the
+// app token, sign-in asks for no API scope.
 export function signInApiScope() {
+  if (usesAppToken()) {
+    return null
+  }
   return (
     Object.keys(BACKEND_SERVICES)
       .map((name) => backendService(name)?.scope)

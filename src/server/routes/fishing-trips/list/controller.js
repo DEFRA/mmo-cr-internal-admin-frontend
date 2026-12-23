@@ -15,6 +15,15 @@ import {
   paginate
 } from '#/server/common/helpers/forms/pagination.js'
 import { logDebug, logInfo } from '#/server/common/helpers/logging/trace-log.js'
+import { toIsoDate } from '#/server/common/helpers/vessels/vessels-service.js'
+import {
+  exportTripsApi,
+  searchErrorMessage,
+  searchTripsApi,
+  useCatchRecordingApi
+} from '#/server/common/helpers/catch-records/catch-records-api.js'
+import { flashError, takeError } from '#/server/common/helpers/banner.js'
+import { exportHref } from '#/server/common/helpers/csv/csv.js'
 
 const LOG_JOURNEY = 'CATCH-RECORD-SEARCH'
 const LOG_ENTITY = 'FISHING-TRIPS'
@@ -94,18 +103,51 @@ const dateRange = (query) => ({
   to: dateFrom(query, 'trip-end-date-to')
 })
 
-function matchingTrips(request) {
+const searchFilters = (query) => ({
+  s: query.s,
+  ...dateRange(query),
+  vessel: query.vessel,
+  createdBy: query['created-by'],
+  status: query.status,
+  submissionMethod: query['submission-method']
+})
+
+// The service takes ISO dates; incomplete or invalid dates are left out
+const apiFilters = (query) => {
+  const filters = searchFilters(query)
+  return {
+    ...filters,
+    from: toIsoDate(filters.from),
+    to: toIsoDate(filters.to)
+  }
+}
+
+const matchingTrips = (request) =>
+  searchTrips(getStore(request).trips, searchFilters(request.query))
+
+async function findTrips(request) {
   const { query } = request
-  const range = dateRange(query)
-  return searchTrips(getStore(request).trips, {
-    s: query.s,
-    from: range.from,
-    to: range.to,
-    vessel: query.vessel,
-    createdBy: query['created-by'],
-    status: query.status,
-    submissionMethod: query['submission-method']
-  })
+  if (!useCatchRecordingApi()) {
+    const trips = matchingTrips(request)
+    return {
+      ...paginate(trips, query.page, TRIPS_PAGE_SIZE),
+      total: trips.length
+    }
+  }
+  try {
+    return await searchTripsApi(
+      request,
+      apiFilters(query),
+      query.page,
+      TRIPS_PAGE_SIZE
+    )
+  } catch (error) {
+    const message = searchErrorMessage(error)
+    if (!message) {
+      throw error
+    }
+    return { items: [], page: 1, totalPages: 1, total: 0, searchError: message }
+  }
 }
 
 export const listController = {
@@ -115,27 +157,24 @@ export const listController = {
       failAction: (_request, h) => h.redirect('/fishing-trips').takeover()
     }
   },
-  handler(request, h) {
+  async handler(request, h) {
     const { query } = request
     const range = dateRange(query)
-    const trips = matchingTrips(request)
-    const { items, page, totalPages } = paginate(
-      trips,
-      query.page,
-      TRIPS_PAGE_SIZE
-    )
+    const { items, page, totalPages, total, searchError } =
+      await findTrips(request)
     logDebug({
       journey: LOG_JOURNEY,
       entity: LOG_ENTITY,
       fn: 'listController',
-      message: 'SUCCESS',
-      data: { resultCount: trips.length, page },
+      message: searchError ? 'REFUSED' : 'SUCCESS',
+      data: { resultCount: total, page },
       logger: request.logger
     })
 
     return h.view('fishing-trips/list/index', {
       pageTitle: 'Fishing trips',
       trips: items,
+      searchError: searchError ?? takeError(request),
       search: query.s,
       filters: {
         groups: filterGroups(query, range),
@@ -158,7 +197,10 @@ export const exportController = {
       failAction: (_request, h) => h.redirect('/fishing-trips').takeover()
     }
   },
-  handler(request, h) {
+  async handler(request, h) {
+    if (useCatchRecordingApi()) {
+      return exportFromApi(request, h)
+    }
     const trips = matchingTrips(request)
     const csv = tripsToCsv(getStore(request), trips)
     logInfo({
@@ -174,4 +216,35 @@ export const exportController = {
       .type('text/csv; charset=utf-8')
       .header('content-disposition', 'attachment; filename="fishing-trips.csv"')
   }
+}
+
+/**
+ * The service streams the CSV; a refused export (too many rows, a search
+ * term that is too short) returns to the list with the reason shown.
+ */
+async function exportFromApi(request, h) {
+  let download
+  try {
+    download = await exportTripsApi(request, apiFilters(request.query))
+  } catch (error) {
+    const message = searchErrorMessage(error)
+    if (!message) {
+      throw error
+    }
+    flashError(request, message)
+    return h.redirect(exportHref('/fishing-trips', request.query))
+  }
+  logInfo({
+    journey: 'CATCH-RECORD-EXPORT',
+    entity: LOG_ENTITY,
+    fn: 'exportController',
+    message: 'EXPORTED',
+    data: { streamed: true },
+    logger: request.logger
+  })
+  return h
+    .response(download.stream)
+    .type('text/csv; charset=utf-8')
+    .header('cache-control', 'no-store')
+    .header('content-disposition', download.contentDisposition)
 }

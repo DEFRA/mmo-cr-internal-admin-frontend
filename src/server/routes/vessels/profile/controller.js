@@ -1,11 +1,11 @@
 import Joi from 'joi'
 
 import {
-  filterVesselTrips,
   toIsoDate,
   vesselStatusLabel,
   vesselUsers
 } from '#/server/common/helpers/vessels/vessels-service.js'
+import { vesselTrips } from '#/server/common/helpers/vessels/vessel-trips.js'
 import {
   TRIP_STATUSES,
   VESSEL_HISTORY_PAGE_SIZE
@@ -39,7 +39,8 @@ const querySchema = Joi.object({
     .items(Joi.string().valid(...TRIP_STATUSES.map((status) => status.value)))
     .single()
     .default([]),
-  'history-page': Joi.number().integer().min(1).default(1)
+  'history-page': Joi.number().integer().min(1).default(1),
+  'trips-page': Joi.number().integer().min(1).default(1)
 })
 
 const datePartsFrom = (query, prefix) => ({
@@ -47,6 +48,15 @@ const datePartsFrom = (query, prefix) => ({
   month: query[`${prefix}-month`],
   year: query[`${prefix}-year`]
 })
+
+// Pagination links keep the other tab's page only when it is not the first
+const PAGE_PARAMS = new Set(['history-page', 'trips-page'])
+const linkQuery = (query) =>
+  Object.fromEntries(
+    Object.entries(query).filter(
+      ([key, value]) => !(PAGE_PARAMS.has(key) && value === 1)
+    )
+  )
 
 function tripFilterGroups(query, range) {
   return [
@@ -85,19 +95,27 @@ export const profileController = {
       from: datePartsFrom(query, 'trip-end-date-from'),
       to: datePartsFrom(query, 'trip-end-date-to')
     }
-    const trips = filterVesselTrips(vessel.trips, {
-      from: toIsoDate(range.from),
-      to: toIsoDate(range.to),
-      user: query.user,
-      status: query.status
-    })
+    const trips = await vesselTrips(
+      request,
+      vessel,
+      {
+        from: toIsoDate(range.from),
+        to: toIsoDate(range.to),
+        user: query.user,
+        status: query.status
+      },
+      query['trips-page']
+    )
 
     logDebug({
       journey: LOG_JOURNEY,
       entity: LOG_ENTITY,
       fn: 'profileController',
       message: 'VIEWED',
-      data: { tripCount: trips.length },
+      data: {
+        tripCount: trips.items.length,
+        tripsUnavailable: trips.unavailable
+      },
       logger: request.logger
     })
 
@@ -116,7 +134,18 @@ export const profileController = {
       vessel,
       statusText: vesselStatusLabel(vessel.status),
       users: vesselUsers(store, vessel),
-      trips,
+      trips: trips.items,
+      tripsUnavailable: trips.unavailable,
+      tripsPagination: buildPagination({
+        basePath: vesselPath(vessel.id),
+        query: linkQuery(query),
+        page: trips.page,
+        totalPages: trips.totalPages,
+        pageParam: 'trips-page',
+        hash: '#fishing-trips'
+      }),
+      // Service trips are all submitted records, so every trip ID links
+      linkAllTrips: trips.fromService,
       tripsWithProfiles: store.trips
         .filter((trip) => trip.hasProfile)
         .map((trip) => trip.tripId),
@@ -128,7 +157,7 @@ export const profileController = {
       history: history.items,
       historyPagination: buildPagination({
         basePath: vesselPath(vessel.id),
-        query,
+        query: linkQuery(query),
         page: history.page,
         totalPages: history.totalPages,
         pageParam: 'history-page',

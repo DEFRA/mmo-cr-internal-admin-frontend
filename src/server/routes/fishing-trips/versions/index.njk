@@ -24,7 +24,7 @@
             <td class="govuk-table__cell">{{ version.by }}</td>
             <td class="govuk-table__cell">{{ version.reason }}</td>
             <td class="govuk-table__cell">
-              {% if permissions.exportData %}<a class="govuk-link" href="/fishing-trips/{{ trip.tripId }}/pdf">Download PDF<span class="govuk-visually-hidden"> for {{ version.label }}</span></a>{% endif %}
+              {% if permissions.exportData and version.pdfHref %}<a class="govuk-link" href="{{ version.pdfHref }}">Download PDF<span class="govuk-visually-hidden"> for {{ version.label }}</span></a>{% endif %}
             </td>
           </tr>
         {% endfor %}

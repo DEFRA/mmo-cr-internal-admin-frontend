@@ -4,10 +4,13 @@ import { exportController, listController } from './list/controller.js'
 import { profileController } from './profile/controller.js'
 import { versionsController } from './versions/controller.js'
 import { notesPostController } from './notes/controller.js'
+import { pdfController } from './pdf/controller.js'
 
+// Mock trip IDs, or Catch Record references such as GBR-PH1234-171226-114857
 const tripParams = Joi.object({
   tripId: Joi.string()
-    .pattern(/^[A-Z0-9]+$/)
+    .pattern(/^[A-Za-z0-9-]+$/)
+    .max(64)
     .required()
 })
 
@@ -34,7 +37,8 @@ export const fishingTrips = {
         },
         withTrip('GET', '/fishing-trips/{tripId}', profileController),
         withTrip('GET', '/fishing-trips/{tripId}/versions', versionsController),
-        withTrip('POST', '/fishing-trips/{tripId}/notes', notesPostController)
+        withTrip('POST', '/fishing-trips/{tripId}/notes', notesPostController),
+        withTrip('GET', '/fishing-trips/{tripId}/pdf', pdfController)
       ])
     }
   }
