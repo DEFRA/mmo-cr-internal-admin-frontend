@@ -212,6 +212,17 @@ keep using the session mock data (a missing scope is logged at start-up as
 | `CATCH_RECORDING_SERVICE_SCOPE` | Staff API scope its `/v1/admin` routes accept                       |
 | `BACKEND_REQUEST_TIMEOUT_MS`    | JSON request timeout (default 10000)                                |
 | `BACKEND_EXPORT_TIMEOUT_MS`     | Streamed CSV and PDF download timeout (default 120000)              |
+| `BACKEND_TOKEN_SOURCE`          | `user` (default, the staff user's token) or `app` (temporary)       |
+
+`BACKEND_TOKEN_SOURCE=app` is a temporary option for building against the
+services before staff sign-in can issue an API token. The services are then
+called with the Admin app's own token (client credentials grant with
+`ENTRA_CLIENT_ID`/`ENTRA_CLIENT_SECRET`, for the configured scope's `.default`
+form), cached in memory per scope; sign-in asks for no API scope, and start-up
+logs `[AUTH][CONFIG][assertAuthenticationConfiguration][BACKEND-APP-TOKEN]`. That
+token has no staff user or user roles, so the services must accept the Admin app
+as the audience/issuer and its app roles must grant the capabilities below; notes
+and other audited actions are recorded against the app, not the staff user.
 
 Use the `api://` form of a scope only if the app registration has that
 Application ID URI; otherwise Entra rejects sign-in with `AADSTS500011`. Sign-in

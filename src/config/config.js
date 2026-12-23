@@ -225,6 +225,12 @@ export const config = convict({
       default: 120000,
       env: 'BACKEND_EXPORT_TIMEOUT_MS'
     },
+    tokenSource: {
+      doc: "Access token sent to the backend services: 'user' is the signed-in staff user's delegated token (requested at sign-in); 'app' is a temporary option that uses the Admin app's own client-credentials token, so sign-in does not request an API scope",
+      format: ['user', 'app'],
+      default: 'user',
+      env: 'BACKEND_TOKEN_SOURCE'
+    },
     referenceData: {
       url: {
         doc: 'Reference Data Service base URL; vessels use mock data while this or its scope is unset',

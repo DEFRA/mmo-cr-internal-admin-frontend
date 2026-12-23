@@ -1,13 +1,23 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ refreshAccessToken: vi.fn() }))
+import { config } from '#/config/config.js'
 
-vi.mock('#/server/common/helpers/admin-auth/entra.js', () => ({
-  refreshAccessToken: mocks.refreshAccessToken
+const mocks = vi.hoisted(() => ({
+  refreshAccessToken: vi.fn(),
+  requestAppAccessToken: vi.fn()
 }))
 
-const { getAccessToken, needsReauthentication, storeTokenSet } =
-  await import('./access-tokens.js')
+vi.mock('#/server/common/helpers/admin-auth/entra.js', () => ({
+  refreshAccessToken: mocks.refreshAccessToken,
+  requestAppAccessToken: mocks.requestAppAccessToken
+}))
+
+const {
+  clearAppAccessTokens,
+  getAccessToken,
+  needsReauthentication,
+  storeTokenSet
+} = await import('./access-tokens.js')
 
 function createRequest() {
   const session = new Map()
@@ -110,5 +120,79 @@ describe('Staff access tokens', () => {
     await expect(
       getAccessToken(request, 'api://rds/.default')
     ).rejects.toMatchObject({ output: { statusCode: 503 } })
+  })
+})
+
+describe('Admin app access tokens', () => {
+  beforeEach(() => {
+    mocks.requestAppAccessToken.mockReset()
+    clearAppAccessTokens()
+    config.set('backendServices.tokenSource', 'app')
+  })
+
+  afterEach(() => {
+    config.set('backendServices.tokenSource', 'user')
+  })
+
+  test('uses one cached app token per scope for every request, without the session', async () => {
+    mocks.requestAppAccessToken.mockResolvedValue({
+      accessToken: 'app-token',
+      expiresAt: inOneHour()
+    })
+    const first = createRequest()
+    const second = createRequest()
+
+    const tokens = await Promise.all([
+      getAccessToken(first, 'api://crs/access_as_user'),
+      getAccessToken(second, 'api://crs/access_as_user')
+    ])
+    const later = await getAccessToken(second, 'api://crs/access_as_user')
+
+    expect([...tokens, later]).toEqual(['app-token', 'app-token', 'app-token'])
+    expect(mocks.requestAppAccessToken).toHaveBeenCalledTimes(1)
+    expect(mocks.requestAppAccessToken).toHaveBeenCalledWith(
+      'api://crs/access_as_user'
+    )
+    expect(first.session.size).toBe(0)
+  })
+
+  test('gets a new app token when the cached one is about to expire', async () => {
+    mocks.requestAppAccessToken
+      .mockResolvedValueOnce({
+        accessToken: 'expiring-token',
+        expiresAt: Date.now() + 30 * 1000
+      })
+      .mockResolvedValueOnce({
+        accessToken: 'new-token',
+        expiresAt: inOneHour()
+      })
+
+    await getAccessToken(createRequest(), 'api://crs/.default')
+
+    expect(await getAccessToken(createRequest(), 'api://crs/.default')).toBe(
+      'new-token'
+    )
+  })
+
+  test('reports a failed app token request as service unavailable and retries next time', async () => {
+    mocks.requestAppAccessToken
+      .mockRejectedValueOnce(
+        Object.assign(new Error('denied'), { error: 'unauthorized_client' })
+      )
+      .mockResolvedValueOnce({
+        accessToken: 'app-token',
+        expiresAt: inOneHour()
+      })
+
+    const error = await getAccessToken(
+      createRequest(),
+      'api://crs/.default'
+    ).catch((caught) => caught)
+
+    expect(error).toMatchObject({ output: { statusCode: 503 } })
+    expect(needsReauthentication(error)).toBe(false)
+    expect(await getAccessToken(createRequest(), 'api://crs/.default')).toBe(
+      'app-token'
+    )
   })
 })
